@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GDPR Erase &amp; DSAR for Jira - Official Documentation</title>
+  <meta name="description" content="Zero-egress GDPR Art. 15 DSAR discovery, Art. 17 free-text anonymization, and Art. 5 retention hygiene for Jira Cloud and Jira Service Management. Runs on Atlassian." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./">
+        <img src="./assets/app-icon.svg" width="28" height="28" alt="" />
+        <span>GDPR Erase &amp; DSAR for Jira</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="./" aria-current="page">Overview</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./security.html">Security &amp; DPO</a>
+        <a href="./terms.html">Terms (EULA)</a>
+        <a href="./support.html">Support</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="badges">
+      <span class="badge">Runs on Atlassian</span>
+      <span class="badge badge--neutral">Zero External Egress</span>
+      <span class="badge badge--neutral">Zero-PII Storage</span>
+    </div>
+
+    <h1>GDPR Erase &amp; DSAR for Jira</h1>
+    <p class="lead">
+      Locate, export (GDPR Art. 15 DSAR), and safely redact (GDPR Art. 17 Right to Erasure)
+      personal data in Jira Cloud and Jira Service Management free-text fields, ADF descriptions,
+      and comments - natively inside Atlassian Cloud without sending a single byte to external servers.
+    </p>
+
+    <div class="callout">
+      <p>
+        <strong>Built for DPOs &amp; Jira Administrators:</strong> Native Atlassian account deletion
+        anonymizes user profiles, but leaves names, email addresses, phone numbers, IBANs, and national IDs
+        typed inside issue descriptions, comments, and custom fields. GDPR Erase &amp; DSAR closes that gap
+        with read-only dry-run previews, JSM internal-note protection, and SHA-256 Certificates of Erasure.
+      </p>
+    </div>
+
+    <h2 class="no-border">Core Capabilities</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. Art. 17 Dry-Run &amp; Anonymizer</h3>
+        <p>
+          Preview every match before changing Jira. Safely traverses Atlassian Document Format (ADF),
+          scrubs <code>mailto:</code> links and <code>@mentions</code>, preserves JSM internal notes
+          (<code>sd.public.comment</code>), and requires explicit <code>ERASE</code> confirmation.
+        </p>
+      </div>
+      <div class="card">
+        <h3>2. Art. 15 DSAR Discovery &amp; Export</h3>
+        <p>
+          Read-only scan across summaries, descriptions, comments, custom text fields, and attachment
+          filenames. Generates a formula-injection-safe CSV export for Subject Access Requests.
+        </p>
+      </div>
+      <div class="card">
+        <h3>3. Art. 5 Retention Hygiene</h3>
+        <p>
+          Audit resolved tickets older than your retention window (e.g., 365 days) for lingering emails,
+          phones, IBANs, checksum-validated national IDs, and payment card numbers.
+        </p>
+      </div>
+      <div class="card">
+        <h3>4. Zero-PII Audit Ledger</h3>
+        <p>
+          Records completed erasure jobs inside Atlassian Forge Storage with SHA-256 integrity hashes,
+          issue counts, and timestamps - storing zero personal data for ISO 27001 / SOC 2 / DPO audits.
+        </p>
+      </div>
+    </div>
+
+    <h2>Documentation &amp; Compliance Links</h2>
+    <ul>
+      <li><a href="./privacy.html">Privacy Policy</a> - zero-egress architecture, scopes, and zero-PII guarantee.</li>
+      <li><a href="./security.html">Security &amp; DPO Overview</a> - Runs on Atlassian data residency, Jira API permissions, and technical safeguards.</li>
+      <li><a href="./terms.html">Terms of Service (EULA)</a> - licensing, customer responsibilities, and Jira API boundaries.</li>
+      <li><a href="./support.html">Support &amp; FAQ</a> - contact email, response SLA, and troubleshooting.</li>
+    </ul>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Published by <strong>ITMM</strong> (Poland / EU)</span>
+      <span>Contact: <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a></span>
+    </div>
+  </footer>
+</body>
+</html>

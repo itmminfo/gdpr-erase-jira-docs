@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy - GDPR Erase &amp; DSAR for Jira</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./">
+        <img src="./assets/app-icon.svg" width="28" height="28" alt="" />
+        <span>GDPR Erase &amp; DSAR for Jira</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="./">Overview</a>
+        <a href="./privacy.html" aria-current="page">Privacy Policy</a>
+        <a href="./security.html">Security &amp; DPO</a>
+        <a href="./terms.html">Terms (EULA)</a>
+        <a href="./support.html">Support</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="badges">
+      <span class="badge">Runs on Atlassian</span>
+      <span class="badge badge--neutral">Zero External Egress</span>
+    </div>
+
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective date: December 10, 2026 · Vendor: ITMM (Michal Maksymowicz, Poland, EU)</p>
+
+    <div class="callout">
+      <p>
+        <strong>Short version:</strong> GDPR Erase &amp; DSAR for Jira runs 100% natively on Atlassian
+        Forge ("Runs on Atlassian"). We operate <strong>no external servers, no external databases,
+        and no third-party analytics</strong>. Your Jira data never leaves Atlassian Cloud, and the app
+        stores <strong>zero personal data (PII)</strong>.
+      </p>
+    </div>
+
+    <h2>1. Data Controller &amp; Contact</h2>
+    <p>
+      The app <strong>GDPR Erase &amp; DSAR for Jira</strong> is developed and maintained by
+      <strong>ITMM (Michal Maksymowicz)</strong>, sole proprietorship registered in Poland (European Union).
+      For any privacy, GDPR, or data-protection inquiry, contact:
+      <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>.
+    </p>
+
+    <h2>2. Architecture &amp; Zero External Data Egress</h2>
+    <p>
+      The application is built exclusively on the <strong>Atlassian Forge</strong> platform and is
+      eligible for Atlassian's <strong>Runs on Atlassian</strong> program:
+    </p>
+    <ul>
+      <li>All compute and storage execute exclusively inside Atlassian-managed cloud infrastructure.</li>
+      <li>The app manifest declares <strong>zero external fetch domains or remote backends</strong>.</li>
+      <li>Data residency inherits the data residency location configured for the customer's Jira Cloud site.</li>
+      <li>No Jira issue text, comments, attachments, email addresses, or search terms are transmitted to ITMM or any third party.</li>
+    </ul>
+
+    <h2>3. Data Accessed vs. Data Stored</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Accessed during admin-initiated scan</th>
+          <th>Persisted by the app</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Jira issue summaries, ADF descriptions, comments, custom text fields, attachment filenames, changelog</td>
+          <td>Read in memory only during an explicit administrator request (<code>asUser()</code>); modified only after explicit <code>ERASE</code> confirmation.</td>
+          <td><strong>Never stored.</strong></td>
+        </tr>
+        <tr>
+          <td>Subject search identifiers (names, emails, phones, IDs)</td>
+          <td>Used in memory only during the request.</td>
+          <td><strong>Never stored in raw form.</strong> Only a one-way truncated SHA-256 fingerprint is written to the Audit Ledger upon live erasure.</td>
+        </tr>
+        <tr>
+          <td>Audit Ledger (Atlassian Forge Storage)</td>
+          <td>Generated upon live Art. 17 erasure execution.</td>
+          <td>Up to 100 anonymized job summaries inside customer's Forge Storage: job UUID, UTC timestamp, optional case reference, operator Atlassian <code>accountId</code>, counts of scanned/modified items, SHA-256 integrity hash.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Permissions (Jira Scopes)</h2>
+    <ul>
+      <li><code>read:jira-work</code> - inspect issues, custom text fields, comments, attachments, and changelogs via Jira Cloud REST API v3.</li>
+      <li><code>write:jira-work</code> - redact matched fields and comments only when a Jira Administrator explicitly confirms execution (<code>ERASE</code>).</li>
+      <li><code>read:jira-user</code> - identify the calling administrator's Atlassian <code>accountId</code> for audit certificates.</li>
+      <li><code>storage:app</code> - store the zero-PII Audit Ledger exclusively inside Atlassian Forge Key-Value Storage.</li>
+    </ul>
+
+    <h2>5. Sub-processors</h2>
+    <p>
+      Because the app runs entirely on Atlassian Forge with zero external egress, <strong>Atlassian Pty Ltd</strong>
+      (the customer's existing cloud platform provider) is the sole infrastructure provider. ITMM uses no additional
+      sub-processors to process customer Jira data.
+    </p>
+
+    <h2>6. Retention, Deletion &amp; Uninstall</h2>
+    <p>
+      The Audit Ledger stores only the latest 100 anonymized job entries in Atlassian Forge Storage.
+      Uninstalling the app from a Jira Cloud site removes access immediately and triggers Atlassian's
+      standard Forge storage cleanup lifecycle.
+    </p>
+
+    <h2>7. Support Communications</h2>
+    <p>
+      If you email <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> for technical support, we process
+      your email address and message solely to respond to your support request (GDPR Art. 6(1)(b) / 6(1)(f))
+      and delete support correspondence upon request or after 24 months of inactivity. Please do not include
+      customer personal data or production ticket contents in support emails.
+    </p>
+
+    <h2>8. Changes to This Policy</h2>
+    <p>
+      Material changes to this Privacy Policy will be published on this page with an updated effective date.
+    </p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>ITMM · GDPR Erase &amp; DSAR for Jira</span>
+      <span><a href="./">Overview</a> · <a href="./security.html">Security</a> · <a href="./terms.html">Terms</a> · <a href="./support.html">Support</a></span>
+    </div>
+  </footer>
+</body>
+</html>

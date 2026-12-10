@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Security &amp; DPO Overview - GDPR Erase &amp; DSAR for Jira</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./">
+        <img src="./assets/app-icon.svg" width="28" height="28" alt="" />
+        <span>GDPR Erase &amp; DSAR for Jira</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="./">Overview</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./security.html" aria-current="page">Security &amp; DPO</a>
+        <a href="./terms.html">Terms (EULA)</a>
+        <a href="./support.html">Support</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="badges">
+      <span class="badge">Runs on Atlassian</span>
+      <span class="badge badge--neutral">asUser() Execution</span>
+      <span class="badge badge--neutral">Admin-Only Guard</span>
+    </div>
+
+    <h1>Security &amp; DPO Technical Overview</h1>
+    <p class="meta">For Data Protection Officers, InfoSec reviewers, and Jira Cloud Site Administrators</p>
+
+    <h2>1. Zero-Egress Architecture</h2>
+    <p>
+      Unlike legacy Atlassian Connect apps hosted on external vendor servers, <strong>GDPR Erase &amp; DSAR for Jira</strong>
+      is implemented 100% on <strong>Atlassian Forge</strong> (`nodejs22.x` runtime, native Forge UI Kit).
+      There is no external API endpoint, no vendor cloud database, and no egress URL in <code>manifest.yml</code>.
+    </p>
+
+    <h2>2. Access Control &amp; Accountability</h2>
+    <ul>
+      <li><strong>Explicit Jira Administrator verification:</strong> Every backend resolver checks <code>GET /rest/api/3/mypermissions?permissions=ADMINISTER</code> before reading or modifying any issue. Non-administrators receive an access-denied error.</li>
+      <li><strong><code>asUser()</code> context:</strong> All Jira Cloud REST API v3 calls execute as the logged-in administrator, respecting Jira project permissions and recording modifications under that administrator in Jira's native Audit Log.</li>
+      <li><strong>Two-step safety gate:</strong> Discovery (Dry-Run) is strictly read-only. Live redaction requires explicitly typing <code>ERASE</code> in the confirmation field.</li>
+    </ul>
+
+    <h2>3. Data Integrity &amp; JSM Protection</h2>
+    <ul>
+      <li><strong>Safe ADF AST redaction:</strong> Descriptions and comments are parsed as Atlassian Document Format (ADF) JSON trees, redacting text nodes, stripping matching <code>mailto:</code> links, and replacing matching mentions without corrupting rich formatting.</li>
+      <li><strong>JSM internal-note guarantee:</strong> When updating Jira Service Management comments via <code>PUT /rest/api/3/issue/{key}/comment/{id}</code>, the app inspects <code>jsdPublic</code> and explicitly preserves <code>sd.public.comment</code> (<code>internal: true</code>) and role/group <code>visibility</code> so internal agent notes cannot leak to customers.</li>
+      <li><strong>Silent issue updates:</strong> Issue field updates pass <code>notifyUsers=false</code> to avoid email storms during bulk anonymization.</li>
+      <li><strong>CSV formula-injection neutralization:</strong> All exported DSAR and Certificate CSV cells escape leading <code>=</code>, <code>+</code>, <code>-</code>, and <code>@</code> characters.</li>
+    </ul>
+
+    <h2>4. Transparent Jira Cloud API Boundaries</h2>
+    <div class="callout callout--warn">
+      <p>
+        <strong>Honest audit disclosure:</strong> Jira Cloud REST API v3 does not permit editing or deleting
+        historical issue <code>changelog</code> entries, and binary attachments (PDFs, screenshots) cannot be
+        text-redacted in place. GDPR Erase &amp; DSAR automatically detects matching attachment filenames and
+        immutable changelog entries and lists them under <strong>Manual Compliance Review Flags</strong> in both
+        the preview screen and the SHA-256 Certificate of Erasure.
+      </p>
+    </div>
+
+    <h2>5. Vulnerability Reporting</h2>
+    <p>
+      To report a security issue or request a vendor security questionnaire response, email
+      <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>. We acknowledge security reports within 24 hours
+      and target initial remediation assessment within 72 hours.
+    </p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>ITMM · GDPR Erase &amp; DSAR for Jira</span>
+      <span><a href="./">Overview</a> · <a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="./support.html">Support</a></span>
+    </div>
+  </footer>
+</body>
+</html>
