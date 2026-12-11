@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Security &amp; DPO Overview - GDPR Erase &amp; DSAR for Jira</title>
+  <title>Security &amp; Technical Overview - GDPR Erase &amp; DSAR for Jira</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -16,7 +16,7 @@
       <nav class="nav" aria-label="Primary navigation">
         <a href="./">Overview</a>
         <a href="./privacy.html">Privacy Policy</a>
-        <a href="./security.html" aria-current="page">Security &amp; DPO</a>
+        <a href="./security.html" aria-current="page">Security</a>
         <a href="./terms.html">Terms (EULA)</a>
         <a href="./support.html">Support</a>
       </nav>
@@ -24,59 +24,120 @@
   </header>
 
   <main class="main">
-    <div class="badges">
-      <span class="badge">Runs on Atlassian</span>
-      <span class="badge badge--neutral">asUser() Execution</span>
-      <span class="badge badge--neutral">Admin-Only Guard</span>
-    </div>
+    <h1>Security &amp; Technical Overview</h1>
+    <p class="meta">Technical controls, permissions, and known platform limits for Jira Cloud administrators and DPOs</p>
 
-    <h1>Security &amp; DPO Technical Overview</h1>
-    <p class="meta">For Data Protection Officers, InfoSec reviewers, and Jira Cloud Site Administrators</p>
-
-    <h2>1. Zero-Egress Architecture</h2>
+    <h2>1. Execution Environment &amp; Network Boundaries</h2>
     <p>
-      Unlike legacy Atlassian Connect apps hosted on external vendor servers, <strong>GDPR Erase &amp; DSAR for Jira</strong>
-      is implemented 100% on <strong>Atlassian Forge</strong> (`nodejs22.x` runtime, native Forge UI Kit).
-      There is no external API endpoint, no vendor cloud database, and no egress URL in <code>manifest.yml</code>.
+      <strong>GDPR Erase &amp; DSAR for Jira</strong> runs on Atlassian Forge using the
+      <code>nodejs22.x</code> runtime and native Forge UI Kit. The app deployment is eligible for
+      Atlassian's Runs on Atlassian program (the Marketplace badge is granted by Atlassian on the
+      Marketplace listing).
     </p>
+    <ul>
+      <li><code>manifest.yml</code> declares no <code>external</code> fetch permissions and no <code>remotes</code>.</li>
+      <li>ITMM operates no external backend servers or databases for this app.</li>
+      <li>App source code contains no custom <code>console</code> logging of issue text, comments, or search terms.</li>
+    </ul>
 
     <h2>2. Access Control &amp; Accountability</h2>
     <ul>
-      <li><strong>Explicit Jira Administrator verification:</strong> Every backend resolver checks <code>GET /rest/api/3/mypermissions?permissions=ADMINISTER</code> before reading or modifying any issue. Non-administrators receive an access-denied error.</li>
-      <li><strong><code>asUser()</code> context:</strong> All Jira Cloud REST API v3 calls execute as the logged-in administrator, respecting Jira project permissions and recording modifications under that administrator in Jira's native Audit Log.</li>
-      <li><strong>Two-step safety gate:</strong> Discovery (Dry-Run) is strictly read-only. Live redaction requires explicitly typing <code>ERASE</code> in the confirmation field.</li>
+      <li>
+        <strong>Jira admins only:</strong> Every backend resolver calls
+        <code>GET /rest/api/3/mypermissions?permissions=ADMINISTER</code> before reading or updating
+        any issue. Non-administrators receive an access-denied error.
+      </li>
+      <li>
+        <strong><code>asUser()</code> context:</strong> All Jira Cloud REST API v3 requests run as
+        the logged-in administrator. Jira project permissions apply, and updates are attributed to
+        that administrator in Jira's native Audit Log.
+      </li>
+      <li>
+        <strong>Read-only preview and <code>ERASE</code> confirmation:</strong> Dry-Run previews,
+        DSAR scans, and aged-issues scans make no write requests. Live redaction requires typing
+        <code>ERASE</code> in the confirmation field.
+      </li>
     </ul>
 
-    <h2>3. Data Integrity &amp; JSM Protection</h2>
+    <h2>3. Redaction Mechanics, JSM Comments &amp; Exports</h2>
     <ul>
-      <li><strong>Safe ADF AST redaction:</strong> Descriptions and comments are parsed as Atlassian Document Format (ADF) JSON trees, redacting text nodes, stripping matching <code>mailto:</code> links, and replacing matching mentions without corrupting rich formatting.</li>
-      <li><strong>JSM internal-note guarantee:</strong> When updating Jira Service Management comments via <code>PUT /rest/api/3/issue/{key}/comment/{id}</code>, the app inspects <code>jsdPublic</code> and explicitly preserves <code>sd.public.comment</code> (<code>internal: true</code>) and role/group <code>visibility</code> so internal agent notes cannot leak to customers.</li>
-      <li><strong>Silent issue updates:</strong> Issue field updates pass <code>notifyUsers=false</code> to avoid email storms during bulk anonymization.</li>
-      <li><strong>CSV formula-injection neutralization:</strong> All exported DSAR and Certificate CSV cells escape leading <code>=</code>, <code>+</code>, <code>-</code>, and <code>@</code> characters.</li>
+      <li>
+        <strong>ADF traversal:</strong> Issue descriptions and comments are processed as Atlassian
+        Document Format (ADF) JSON trees. The app replaces matching text nodes, removes matching
+        <code>mailto:</code> link marks, and replaces matching <code>@mention</code> nodes while
+        preserving surrounding document structure.
+      </li>
+      <li>
+        <strong>JSM internal-note preservation:</strong> Before calling
+        <code>PUT /rest/api/3/issue/{key}/comment/{id}</code>, the app reads each comment's
+        <code>jsdPublic</code> boolean and passes
+        <code>sd.public.comment = { internal: !jsdPublic }</code> together with any existing role or
+        group <code>visibility</code> restriction so internal agent notes keep their internal flag.
+      </li>
+      <li>
+        <strong>Notifications:</strong> Issue field updates call
+        <code>PUT /rest/api/3/issue/{key}?notifyUsers=false</code> to suppress issue-update emails.
+        Jira Cloud's comment update endpoint (<code>PUT /rest/api/3/issue/{key}/comment/{id}</code>)
+        does not support <code>notifyUsers=false</code>.
+      </li>
+      <li>
+        <strong>CSV formula escaping:</strong> Exported DSAR and job-report CSV cells prefix leading
+        <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab, or carriage-return
+        characters with an apostrophe (<code>'</code>).
+      </li>
+      <li>
+        <strong>Report checksum:</strong> Each live erasure job report includes a SHA-256 checksum
+        computed over its JSON payload. This checksum detects accidental modification after export;
+        it is not a cryptographic signature or independent legal proof of complete erasure.
+      </li>
     </ul>
 
-    <h2>4. Transparent Jira Cloud API Boundaries</h2>
+    <h2>4. Known Limitations</h2>
     <div class="callout callout--warn">
-      <p>
-        <strong>Honest audit disclosure:</strong> Jira Cloud REST API v3 does not permit editing or deleting
-        historical issue <code>changelog</code> entries, and binary attachments (PDFs, screenshots) cannot be
-        text-redacted in place. GDPR Erase &amp; DSAR automatically detects matching attachment filenames and
-        immutable changelog entries and lists them under <strong>Manual Compliance Review Flags</strong> in both
-        the preview screen and the SHA-256 Certificate of Erasure.
-      </p>
+      <ul>
+        <li>
+          <strong>Immutable Jira changelog:</strong> Jira Cloud REST API v3 does not allow editing or
+          deleting historical issue <code>changelog</code> entries. The app checks up to 100 changelog
+          entries per issue and flags matching issue keys (<code>changelog_immutable</code>) for manual
+          action (such as cloning or deleting the issue).
+        </li>
+        <li>
+          <strong>Binary attachments:</strong> PDFs, screenshots, and other binary files cannot be
+          text-redacted in place. Matching filenames (<code>attachment_filename</code>) and issues with
+          attachments (<code>attachments_present</code>) are flagged for manual review or deletion.
+        </li>
+        <li>
+          <strong>User profiles:</strong> Matching Reporter fields are flagged
+          (<code>user_account_field</code>). Use Atlassian Admin account anonymization or deletion for
+          user account records.
+        </li>
+        <li>
+          <strong>Job log rotation:</strong> Forge Key-Value Storage keeps only the latest 100 live
+          redaction entries and overwrites older entries. Export and store JSON or CSV job reports
+          externally if long-term retention is required.
+        </li>
+      </ul>
     </div>
 
     <h2>5. Vulnerability Reporting</h2>
     <p>
-      To report a security issue or request a vendor security questionnaire response, email
-      <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>. We acknowledge security reports within 24 hours
-      and target initial remediation assessment within 72 hours.
+      To report a security issue, email
+      <a href="mailto:kontakt@itmm.info?subject=Security%20-%20GDPR%20Erase%20%26%20DSAR%20for%20Jira">kontakt@itmm.info</a>
+      with the reproduction steps, affected functionality, and observed impact. Include only minimal
+      evidence and do not send real customer personal data or secrets.
+    </p>
+    <p>
+      We aim to acknowledge security reports within 2 business days (Monday to Friday, 08:00-16:00
+      <code>Europe/Warsaw</code>, excluding Polish public holidays). Confirmed vulnerabilities affecting
+      Atlassian Marketplace apps are handled in line with Atlassian's Marketplace Security Enforcement
+      Policy. Please allow time for verification before public disclosure. This channel is not a bug
+      bounty program.
     </p>
   </main>
 
   <footer class="footer">
     <div class="footer-inner">
-      <span>ITMM · GDPR Erase &amp; DSAR for Jira</span>
+      <span>Michał Maksymowicz Usługi Informatyczne (ITMM), NIP 6783021983, Kraków, Poland</span>
       <span><a href="./">Overview</a> · <a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="./support.html">Support</a></span>
     </div>
   </footer>

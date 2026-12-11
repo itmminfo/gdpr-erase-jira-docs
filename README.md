@@ -1,9 +1,11 @@
-# GDPR Erase & DSAR for Jira — Public Docs & Legal Pages
+# GDPR Erase & DSAR for Jira - Public Documentation
 
-Static GitHub Pages site hosting the public documentation, Privacy Policy, Security & DPO Overview, Terms of Service (EULA), and Support page required for Atlassian Marketplace (`Runs on Atlassian`).
+Static documentation and legal pages for **GDPR Erase & DSAR for Jira**, published by Michał Maksymowicz Usługi Informatyczne (ITMM).
 
-- Live base URL (once GitHub Pages is enabled on `main` root): `https://itmminfo.github.io/gdpr-erase-jira-docs/`
-- Privacy Policy: `https://itmminfo.github.io/gdpr-erase-jira-docs/privacy.html`
-- Terms of Service: `https://itmminfo.github.io/gdpr-erase-jira-docs/terms.html`
-- Security & DPO: `https://itmminfo.github.io/gdpr-erase-jira-docs/security.html`
-- Support: `https://itmminfo.github.io/gdpr-erase-jira-docs/support.html`
+- Overview: https://itmminfo.github.io/gdpr-erase-jira-docs/
+- Privacy Policy: https://itmminfo.github.io/gdpr-erase-jira-docs/privacy.html
+- Security & Technical Overview: https://itmminfo.github.io/gdpr-erase-jira-docs/security.html
+- Terms of Service (EULA): https://itmminfo.github.io/gdpr-erase-jira-docs/terms.html
+- Support & FAQ: https://itmminfo.github.io/gdpr-erase-jira-docs/support.html
+
+Contact: kontakt@itmm.info

@@ -16,7 +16,7 @@
       <nav class="nav" aria-label="Primary navigation">
         <a href="./">Overview</a>
         <a href="./privacy.html">Privacy Policy</a>
-        <a href="./security.html">Security &amp; DPO</a>
+        <a href="./security.html">Security</a>
         <a href="./terms.html">Terms (EULA)</a>
         <a href="./support.html" aria-current="page">Support</a>
       </nav>
@@ -26,51 +26,79 @@
   <main class="main">
     <h1>Support &amp; FAQ</h1>
     <p class="lead">
-      Need help with a GDPR scan, JQL filter, permissions, or a security questionnaire for your DPO?
+      Help with permissions, JQL scoping, platform limits, and technical documentation for your Jira
+      administrators or DPO.
     </p>
 
     <div class="callout">
       <p>
-        <strong>Direct Support Email:</strong> <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a><br />
-        <strong>Response SLA:</strong> Within 2 business days (Monday - Friday, 09:00 - 17:00 CET).<br />
-        Please do not attach real customer personal data (PII) to support emails.
+        <strong>Support Email:</strong> <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a><br />
+        <strong>Business Hours:</strong> Monday to Friday, 08:00-16:00 <code>Europe/Warsaw</code> (excluding Polish public holidays)<br />
+        <strong>Target Response Time:</strong> Within 2 business days<br />
+        Please do not attach real customer personal data, production ticket exports, or secrets to support emails.
       </p>
     </div>
 
     <h2>Frequently Asked Questions</h2>
 
-    <h3>Who can open and run GDPR Erase &amp; DSAR?</h3>
+    <h3>Who can open and run the app?</h3>
     <p>
       Only users holding Jira <strong>ADMINISTER</strong> permission can execute scans, DSAR exports,
-      or live redactions. Every backend resolver checks Jira permissions explicitly via <code>asUser()</code>.
+      or live redactions. Every backend resolver checks permissions explicitly via <code>asUser()</code>.
     </p>
 
     <h3>Does redacting a JSM internal note make it visible to customers?</h3>
     <p>
-      No. Before updating any Jira Service Management comment, the app reads its <code>jsdPublic</code> flag
-      and sends <code>sd.public.comment = { internal: true }</code> along with any existing role/group
-      <code>visibility</code> restriction so internal notes remain strictly internal.
+      No. Before updating a Jira Service Management comment, the app reads its <code>jsdPublic</code>
+      flag and sends <code>sd.public.comment = { internal: !jsdPublic }</code> along with any existing
+      role or group <code>visibility</code> restriction so internal notes keep their internal status.
     </p>
 
-    <h3>Why are some issues flagged with "changelog_immutable" or "attachment_filename"?</h3>
+    <h3>Why are issues flagged with changelog_immutable, attachment_filename, attachments_present, or user_account_field?</h3>
+    <ul>
+      <li><code>changelog_immutable</code>: Jira Cloud REST API v3 does not allow editing historical issue change logs. Clone or delete the issue manually if strict erasure of history is required.</li>
+      <li><code>attachment_filename</code> / <code>attachments_present</code>: Binary files (PDFs, images, documents) cannot be redacted in place. Inspect and remove them manually if needed.</li>
+      <li><code>user_account_field</code>: The issue Reporter matches the target user. Use Atlassian Admin account anonymization or deletion for user account records.</li>
+    </ul>
+
+    <h3>What are the per-run limits, and how do I handle more than 50 issues?</h3>
     <p>
-      Jira Cloud REST API v3 does not allow apps to edit historical issue change logs or redact text inside
-      binary attachments (PDFs, images). Instead of hiding this limitation, GDPR Erase &amp; DSAR flags every
-      affected issue key so your administrator or DPO can manually remove attachments or clone/delete the
-      issue if required under Art. 17.
+      To stay within Atlassian Forge synchronous execution limits, each run scans up to:
+    </p>
+    <ul>
+      <li><strong>Issues per run:</strong> 1-50 configurable in Art. 17 redaction, up to 50 in Art. 15 DSAR export, up to 40 in Art. 5 aged-issues scan.</li>
+      <li><strong>Fields and history per issue:</strong> up to 25 editable text custom fields, up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
+      <li><strong>Search terms:</strong> up to 20 literal terms per run (minimum 3 characters each; up to 10 literal terms are applied to Jira's JQL <code>text ~</code> prefilter).</li>
+    </ul>
+    <p>
+      When a scan reports truncation, split the work using Project keys or an Extra JQL date range,
+      for example:
+      <code>created &gt;= "2025-01-01" AND created &lt; "2025-07-01"</code>,
+      or run consecutive batches after each redaction pass finishes.
     </p>
 
-    <h3>How do I handle more than 50 matching issues?</h3>
+    <h3>Which built-in PII detectors are included?</h3>
+    <ul>
+      <li>Email addresses</li>
+      <li>Phone numbers (EU/US international and local formats)</li>
+      <li>IBAN bank account numbers (EU/EEA format)</li>
+      <li>Polish PESEL (11 digits with checksum and date validation)</li>
+      <li>Polish NIP / PL VAT (10 digits with checksum validation)</li>
+      <li>US Social Security Number (<code>XXX-XX-XXXX</code>)</li>
+      <li>Payment card numbers (13-19 digits, Luhn checksum validation)</li>
+    </ul>
+
+    <h3>How long are Job Log entries kept?</h3>
     <p>
-      Each run safely processes up to 50 issues to stay well within Atlassian Forge invocation limits.
-      Narrow your scope using Project keys or an Extra JQL filter (for example by date range or project),
-      or run consecutive batches after each redaction pass completes.
+      Atlassian Forge Key-Value Storage keeps up to the 100 most recent live redaction runs and
+      overwrites older entries. If your organization requires long-term compliance archives, copy and
+      save the JSON or CSV job report displayed right after each run.
     </p>
   </main>
 
   <footer class="footer">
     <div class="footer-inner">
-      <span>ITMM · GDPR Erase &amp; DSAR for Jira</span>
+      <span>Michał Maksymowicz Usługi Informatyczne (ITMM), NIP 6783021983, Kraków, Poland</span>
       <span><a href="./">Overview</a> · <a href="./privacy.html">Privacy</a> · <a href="./security.html">Security</a> · <a href="./terms.html">Terms</a></span>
     </div>
   </footer>

@@ -87,30 +87,6 @@ a:hover {
   padding: 36px 20px 64px;
 }
 
-.badges {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
-.badge {
-  display: inline-block;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 3px 9px;
-  border-radius: 4px;
-  background: var(--ok-bg);
-  color: var(--ok-ink);
-}
-
-.badge--neutral {
-  background: #deebff;
-  color: #0747a6;
-}
-
 h1 {
   font-size: 2rem;
   line-height: 1.22;
@@ -187,7 +163,8 @@ p {
   border-left-color: #ffab00;
 }
 
-.callout p:last-child {
+.callout p:last-child,
+.callout ul:last-child {
   margin-bottom: 0;
 }
 
