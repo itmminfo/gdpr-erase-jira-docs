@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>GDPR Erase &amp; DSAR for Jira - Documentation</title>
-  <meta name="description" content="Atlassian Forge app for Jira Cloud administrators to search, export (GDPR Art. 15 support), and redact (GDPR Art. 17 support) personal data in issue text fields and comments." />
+  <meta name="description" content="Atlassian Forge app for Jira Cloud administrators to search, export (GDPR Art. 15 support), and redact (GDPR Art. 17 and Art. 5 support) personal data in issue text fields and comments." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -46,35 +46,45 @@
       <div class="card">
         <h3>1. Dry-Run &amp; Text Redaction (Art. 17 support)</h3>
         <p>
-          Runs a read-only preview of every match before changing Jira. Updates plain text and
-          Atlassian Document Format (ADF) nodes, removes matching <code>mailto:</code> links and
-          <code>@mentions</code>, preserves Jira Service Management internal-note flags
-          (<code>sd.public.comment</code>) and comment visibility restrictions, and requires typing
-          <code>ERASE</code> before writing changes.
+          Runs a read-only preview of matched fields and comments (up to 3 before/after snippets per
+          field or comment) bound via a preview token to the approved issue keys before changing Jira.
+          Updates plain text and Atlassian Document Format (ADF) nodes, removes matching
+          <code>mailto:</code> links and <code>@mentions</code>, preserves Jira Service Management
+          internal-note flags (<code>sd.public.comment</code>) and comment visibility restrictions
+          (failing closed when JSM visibility cannot be verified), passes <code>notifyUsers=false</code>
+          on both field and comment updates, and requires typing <code>ERASE</code> before writing changes.
         </p>
       </div>
       <div class="card">
-        <h3>2. DSAR Search &amp; CSV Export (Art. 15 support)</h3>
+        <h3>2. DSAR Search &amp; CSV/JSON Export (Art. 15 support)</h3>
         <p>
-          Read-only scan across summaries, descriptions, comments, editable text custom fields,
-          and attachment filenames. Generates JSON and CSV output with spreadsheet formula prefixes
-          escaped for local copy or download by the administrator.
+          Read-only mention search across summaries, descriptions, comments, editable text custom fields,
+          URL custom fields, attachment filenames, Reporter, and immutable changelog history. Supports
+          Atlassian <code>Account ID</code> JQL scoping, Extra JQL filters, Next Batch pagination, and
+          explicit truncation warnings. Generates CSV (with spreadsheet formula prefixes escaped) and
+          JSON output for local copy by the administrator.
         </p>
       </div>
       <div class="card">
         <h3>3. Aged Resolved Issues Scan (Art. 5 support)</h3>
         <p>
-          Scans resolved issues older than a chosen number of days for emails, EU/US phone numbers,
-          EU/EEA IBANs, Polish PESEL, Polish NIP / PL VAT, US SSN, and Luhn-validated payment card
-          numbers. Issue age alone does not define legal retention; your organization sets the retention criteria.
+          Scans resolved issues older than a chosen number of days for emails, EU/US phone numbers
+          (with date and IPv4 exclusion), MOD-97 validated EU/EEA IBANs, Polish PESEL (checksum and
+          calendar date), Polish NIP / PL VAT, US SSN, and Luhn-validated payment card numbers.
+          Supports Extra JQL, Next Batch pagination, and one-click handoff to Tab 1 in
+          <code>art5_retention_erasure</code> mode. Issue age alone does not define legal retention;
+          your organization sets the retention criteria.
         </p>
       </div>
       <div class="card">
         <h3>4. Job Log &amp; Erasure Report</h3>
         <p>
-          Produces a JSON and CSV job report with a SHA-256 checksum after each live redaction run,
-          and stores up to 100 recent job summaries in Atlassian Forge Storage (job UUID, UTC timestamp,
-          mode, optional case reference, operator <code>accountId</code>, item counts, and checksum).
+          Produces a JSON and CSV job report with a SHA-256 checksum (and sanitized <code>scopeJql</code>
+          free of raw search terms) after each live redaction run, and stores up to 100 recent job
+          summaries in Atlassian Forge Storage (per-job keys <code>gdpr:job:*</code>: job UUID, UTC
+          timestamp, mode, optional validated case reference, operator <code>accountId</code>, item
+          counts, error count, completion/truncation flags, and full SHA-256 checksum). The Job Log
+          includes full CSV export and remains readable to Jira Administrators even if a license expires.
         </p>
       </div>
     </div>
@@ -89,44 +99,54 @@
       <ul>
         <li>
           <strong>Issue history (changelog) is immutable:</strong> Jira Cloud REST API v3 does not
-          allow apps to edit or delete historical <code>changelog</code> entries. Updating a field
-          leaves its previous value in Jira issue history. The app inspects up to 100 changelog entries
-          per issue and flags matching issue keys (<code>changelog_immutable</code>) so an admin can
-          clone or delete the issue manually when full erasure is required.
+          allow apps to edit or delete historical <code>changelog</code> entries. Updating any issue
+          field (such as Summary, Description, or a custom field) automatically leaves its previous
+          value in Jira issue History. The app automatically flags every issue with field redactions
+          (<code>changelog_created_by_redaction</code>) and inspects up to 100 existing changelog
+          entries per issue (<code>changelog_immutable</code>, <code>changelog_truncated</code>,
+          <code>changelog_unavailable</code>) so an admin can clone or delete the issue manually when
+          strict history erasure is required.
         </li>
         <li>
-          <strong>Binary attachments are not edited:</strong> PDFs, images, and Office files cannot
-          be redacted in place. The app flags matching attachment filenames (<code>attachment_filename</code>)
-          and issues that have attachments (<code>attachments_present</code>) for manual review or removal.
+          <strong>Binary attachments and URL custom fields are not edited in place:</strong> PDFs,
+          images, and Office files cannot be text-redacted in place, and URL custom fields cannot be
+          overwritten with plain placeholder text. The app flags matching attachment filenames
+          (<code>attachment_filename</code>), issues with attachments (<code>attachments_present</code>),
+          and matching URL custom fields (<code>url_custom_field</code>) for manual review or removal.
         </li>
         <li>
-          <strong>User profiles and accounts:</strong> Reporter and user account profiles are flagged
+          <strong>User profiles and visibility scope:</strong> Matching Reporter fields are flagged
           (<code>user_account_field</code>) and must be handled through Atlassian Admin account
-          anonymization or deletion.
+          anonymization or deletion. Because all API calls execute via <code>asUser()</code>, scans
+          cover only issues, projects, security levels, and comments visible to the executing
+          administrator. Worklogs are not scanned.
         </li>
         <li>
-          <strong>Per-run batch limits:</strong> Up to 50 issues per run (1-50 configurable in redaction,
-          up to 50 in DSAR export, up to 40 in aged-issues scan), up to 25 editable text custom fields,
-          up to 200 comments per issue, up to 100 changelog entries per issue, and up to 20 literal search
-          terms (minimum 3 characters each).
+          <strong>Per-run batch and coverage limits:</strong> Up to 50 issues per run (1-50
+          configurable in redaction with default 10 recommended to stay within Forge's 25-second
+          synchronous limit, up to 50 in DSAR export, up to 40 in aged-issues scan), up to 25 editable
+          text custom fields (prioritizing <code>textarea</code> and <code>textfield</code>, reporting
+          any skipped fields), up to 200 comments per issue (flagging <code>comments_truncated</code>),
+          up to 100 changelog entries per issue, and up to 20 literal search terms (one per line,
+          minimum 3 characters each, whole-word matching enabled by default).
         </li>
       </ul>
     </div>
 
     <h2>How to Use</h2>
     <ol>
-      <li>Open <strong>Apps -&gt; GDPR Erase &amp; DSAR</strong> in Jira Cloud (requires Jira <code>ADMINISTER</code> permission).</li>
-      <li>Enter literal search terms (names, emails, phones), optional built-in detectors, project keys, or an extra JQL filter.</li>
-      <li>Run the read-only <strong>Dry-Run Preview</strong> and inspect every matched field, JSM internal comment count, and Manual Review Flag.</li>
-      <li>When the scope is verified, type <code>ERASE</code> to apply redactions, then copy and archive the JSON or CSV job report externally if long-term records are required.</li>
+      <li>Open <strong>Apps -&gt; GDPR Erase &amp; DSAR for Jira</strong> (or <strong>Jira Settings -&gt; Apps -&gt; Manage apps -&gt; Configure</strong>). Visible only to users holding Jira <code>ADMINISTER</code> permission.</li>
+      <li>Enter literal search terms (one per line), optional built-in detectors, an Account ID, project keys, or an Extra JQL filter.</li>
+      <li>Run the read-only <strong>Dry-Run Preview</strong> and inspect matched field previews, comment previews (including JSM internal/public labels), and Manual Review Flags.</li>
+      <li>When the scope is verified, type <code>ERASE</code> to apply redactions strictly to the previewed issues, then copy and archive the JSON or CSV job report externally if long-term records are required.</li>
     </ol>
 
     <h2>Documentation &amp; Legal Pages</h2>
     <ul>
-      <li><a href="./privacy.html">Privacy Policy</a> - GDPR roles, exact Forge Storage fields, Jira scopes, uninstall lifecycle, and support data handling.</li>
-      <li><a href="./security.html">Security &amp; Technical Overview</a> - Forge execution boundaries, permissions, JSM handling, limits, and vulnerability reporting.</li>
-      <li><a href="./terms.html">Terms of Service (EULA)</a> - B2B license scope, customer responsibilities, liability terms, and governing law.</li>
-      <li><a href="./support.html">Support &amp; FAQ</a> - contact email, business hours, supported PII detectors, and JQL batching examples.</li>
+      <li><a href="./privacy.html">Privacy Policy</a> - GDPR roles, Atlassian Marketplace Art. 14 notice, exact Forge Storage fields, Jira scopes, uninstall lifecycle, and support data handling.</li>
+      <li><a href="./security.html">Security &amp; Technical Overview</a> - Forge execution boundaries, permissions, fail-closed JSM handling, SHA-256 verification recipe, limits, and vulnerability reporting.</li>
+      <li><a href="./terms.html">Terms of Service (EULA)</a> - B2B license scope (including the free 1-10 user tier), customer responsibilities, liability terms, and governing law.</li>
+      <li><a href="./support.html">Support &amp; FAQ</a> - contact email, business hours, supported PII detectors, manual-review flags, and JQL batching/pagination guide.</li>
     </ul>
   </main>
 

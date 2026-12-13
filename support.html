@@ -26,8 +26,8 @@
   <main class="main">
     <h1>Support &amp; FAQ</h1>
     <p class="lead">
-      Help with permissions, JQL scoping, platform limits, and technical documentation for your Jira
-      administrators or DPO.
+      Help with permissions, JQL scoping, pagination, platform limits, and technical documentation for
+      your Jira administrators or DPO.
     </p>
 
     <div class="callout">
@@ -43,56 +43,69 @@
 
     <h3>Who can open and run the app?</h3>
     <p>
-      Only users holding Jira <strong>ADMINISTER</strong> permission can execute scans, DSAR exports,
-      or live redactions. Every backend resolver checks permissions explicitly via <code>asUser()</code>.
+      Only users holding Jira global <strong>ADMINISTER</strong> permission can see and run the app.
+      The <code>jira:globalPage</code> module sets <code>displayConditions: { isAdmin: true }</code>,
+      and every backend resolver checks <code>ADMINISTER</code> explicitly via <code>asUser()</code>.
     </p>
 
     <h3>Does redacting a JSM internal note make it visible to customers?</h3>
     <p>
-      No. Before updating a Jira Service Management comment, the app reads its <code>jsdPublic</code>
-      flag and sends <code>sd.public.comment = { internal: !jsdPublic }</code> along with any existing
-      role or group <code>visibility</code> restriction so internal notes keep their internal status.
+      No. Comments are fetched with <code>expand=properties</code>. In Jira Service Management projects
+      (<code>projectTypeKey === 'service_desk'</code>), the app verifies each comment's
+      <code>jsdPublic</code> flag (or <code>sd.public.comment</code> property) and sends
+      <code>sd.public.comment = { internal: !jsdPublic }</code> along with any existing role or group
+      <code>visibility</code> restriction and <code>notifyUsers=false</code>. If a JSM comment's
+      visibility state cannot be confirmed, the app fails closed: it skips updating that comment and
+      adds a <code>jsm_visibility_unknown</code> manual-review flag.
     </p>
 
-    <h3>Why are issues flagged with changelog_immutable, attachment_filename, attachments_present, or user_account_field?</h3>
+    <h3>What do the Manual Review Flags mean?</h3>
     <ul>
-      <li><code>changelog_immutable</code>: Jira Cloud REST API v3 does not allow editing historical issue change logs. Clone or delete the issue manually if strict erasure of history is required.</li>
+      <li><code>changelog_created_by_redaction</code>: Updating an issue field leaves its previous value in immutable Jira issue History. Clone or delete the issue manually if strict Art. 17 history erasure is required.</li>
+      <li><code>changelog_immutable</code>: Existing Jira issue History already contains matching text and cannot be edited via Jira Cloud API.</li>
       <li><code>attachment_filename</code> / <code>attachments_present</code>: Binary files (PDFs, images, documents) cannot be redacted in place. Inspect and remove them manually if needed.</li>
+      <li><code>url_custom_field</code>: A URL custom field matched target data and cannot be overwritten with plain placeholder text; clear or edit it manually.</li>
       <li><code>user_account_field</code>: The issue Reporter matches the target user. Use Atlassian Admin account anonymization or deletion for user account records.</li>
+      <li><code>jsm_visibility_unknown</code>: A JSM comment had an unverified internal/public flag and was skipped to prevent accidental exposure to portal customers.</li>
+      <li><code>changed_since_preview</code>: An issue was edited concurrently in Jira between Dry-Run Preview and execution, so it was skipped to protect newer edits.</li>
+      <li><code>comments_truncated</code> / <code>changelog_truncated</code> / <code>changelog_unavailable</code>: Coverage signals shown whenever an issue exceeds 200 comments, exceeds 100 changelog entries, or the changelog endpoint returns an HTTP error.</li>
     </ul>
 
-    <h3>What are the per-run limits, and how do I handle more than 50 issues?</h3>
+    <h3>What are the per-run limits, and how do I handle more than one batch?</h3>
     <p>
-      To stay within Atlassian Forge synchronous execution limits, each run scans up to:
+      To stay within Atlassian Forge's 25-second synchronous execution limit, each run scans up to:
     </p>
     <ul>
-      <li><strong>Issues per run:</strong> 1-50 configurable in Art. 17 redaction, up to 50 in Art. 15 DSAR export, up to 40 in Art. 5 aged-issues scan.</li>
-      <li><strong>Fields and history per issue:</strong> up to 25 editable text custom fields, up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
-      <li><strong>Search terms:</strong> up to 20 literal terms per run (minimum 3 characters each; up to 10 literal terms are applied to Jira's JQL <code>text ~</code> prefilter).</li>
+      <li><strong>Issues per run:</strong> 1-50 configurable in Art. 17 redaction (default 10 recommended for writes), up to 50 in Art. 15 DSAR export, and up to 40 in Art. 5 aged-issues scan.</li>
+      <li><strong>Fields and history per issue:</strong> up to 25 editable text custom fields (prioritizing <code>textarea</code> and <code>textfield</code>, reporting any skipped fields), up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
+      <li><strong>Search terms:</strong> up to 20 literal terms per run (entered one per line, minimum 3 characters each, whole-word matching enabled by default; all 20 literal terms are applied to Jira's JQL <code>text ~</code> prefilter).</li>
     </ul>
     <p>
-      When a scan reports truncation, split the work using Project keys or an Extra JQL date range,
-      for example:
-      <code>created &gt;= "2025-01-01" AND created &lt; "2025-07-01"</code>,
-      or run consecutive batches after each redaction pass finishes.
+      When a scan reports truncation in Tab 1, Tab 2, or Tab 3, click <strong>Scan Next Batch</strong>
+      (using Jira's stable <code>nextPageToken</code> over immutable <code>created DESC, key DESC</code>
+      or <code>resolved ASC, key ASC</code> ordering), or narrow your scope using Project keys or the
+      <strong>Extra JQL filter</strong> field (for example:
+      <code>created &gt;= "2025-01-01" AND created &lt; "2025-07-01"</code>).
     </p>
 
     <h3>Which built-in PII detectors are included?</h3>
     <ul>
-      <li>Email addresses</li>
-      <li>Phone numbers (EU/US international and local formats)</li>
-      <li>IBAN bank account numbers (EU/EEA format)</li>
-      <li>Polish PESEL (11 digits with checksum and date validation)</li>
+      <li>Email addresses (Unicode-aware local parts)</li>
+      <li>Phone numbers (compact E.164 such as <code>+48600123456</code>, formatted international, and EU/US local formats; explicitly rejects ISO/EU dates, IPv4 addresses, and dotted version strings)</li>
+      <li>IBAN bank account numbers (EU/EEA country lengths and ISO 7064 MOD-97 checksum validation)</li>
+      <li>Polish PESEL (11 digits with checksum and calendar date validation)</li>
       <li>Polish NIP / PL VAT (10 digits with checksum validation)</li>
       <li>US Social Security Number (<code>XXX-XX-XXXX</code>)</li>
       <li>Payment card numbers (13-19 digits, Luhn checksum validation)</li>
     </ul>
 
-    <h3>How long are Job Log entries kept?</h3>
+    <h3>How long are Job Log entries kept, and what happens if my license expires?</h3>
     <p>
-      Atlassian Forge Key-Value Storage keeps up to the 100 most recent live redaction runs and
-      overwrites older entries. If your organization requires long-term compliance archives, copy and
-      save the JSON or CSV job report displayed right after each run.
+      Atlassian Forge Key-Value Storage keeps up to the 100 most recent live redaction runs
+      (per-job keys <code>gdpr:job:*</code>) and rotates older entries. Use the
+      <strong>Export Job Log CSV (Full SHA-256)</strong> button in Tab 4 or copy the JSON/CSV report
+      after each run for long-term archives. If a Marketplace license expires, Tab 4 remains accessible
+      in read-only mode to Jira Administrators so past compliance records stay available.
     </p>
   </main>
 

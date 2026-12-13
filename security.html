@@ -29,33 +29,47 @@
 
     <h2>1. Execution Environment &amp; Network Boundaries</h2>
     <p>
-      <strong>GDPR Erase &amp; DSAR for Jira</strong> runs on Atlassian Forge using the
-      <code>nodejs22.x</code> runtime and native Forge UI Kit. The app deployment is eligible for
-      Atlassian's Runs on Atlassian program (the Marketplace badge is granted by Atlassian on the
-      Marketplace listing).
+      <strong>GDPR Erase &amp; DSAR for Jira</strong> is built on Atlassian Forge using the
+      <code>nodejs22.x</code> runtime and native Forge UI Kit. The app deployment is designed to meet
+      Atlassian's Runs on Atlassian criteria (the Marketplace program badge is granted by Atlassian
+      upon Marketplace listing review).
     </p>
     <ul>
       <li><code>manifest.yml</code> declares no <code>external</code> fetch permissions and no <code>remotes</code>.</li>
       <li>ITMM operates no external backend servers or databases for this app.</li>
-      <li>App source code contains no custom <code>console</code> logging of issue text, comments, or search terms.</li>
+      <li>App source code contains no <code>console.*</code> logging of issue text, comments, or search terms.</li>
     </ul>
 
     <h2>2. Access Control &amp; Accountability</h2>
     <ul>
       <li>
-        <strong>Jira admins only:</strong> Every backend resolver calls
-        <code>GET /rest/api/3/mypermissions?permissions=ADMINISTER</code> before reading or updating
-        any issue. Non-administrators receive an access-denied error.
+        <strong>Jira admins only (UI + backend):</strong> The <code>jira:globalPage</code> module uses
+        <code>displayConditions: { isAdmin: true }</code> so non-administrators do not see the app in
+        Jira navigation. In addition, the initialization resolver (<code>getMeta</code>) and every
+        backend data resolver explicitly verify
+        <code>GET /rest/api/3/mypermissions?permissions=ADMINISTER</code> via <code>asUser()</code>;
+        non-administrators see a permission notice and cannot invoke scans, exports, redactions, or
+        Job Log reads.
       </li>
       <li>
         <strong><code>asUser()</code> context:</strong> All Jira Cloud REST API v3 requests run as
-        the logged-in administrator. Jira project permissions apply, and updates are attributed to
-        that administrator in Jira's native Audit Log.
+        the logged-in administrator. Jira project permissions and issue security levels apply, and
+        issue field edits are attributed to that administrator in Jira issue History.
       </li>
       <li>
-        <strong>Read-only preview and <code>ERASE</code> confirmation:</strong> Dry-Run previews,
-        DSAR scans, and aged-issues scans make no write requests. Live redaction requires typing
-        <code>ERASE</code> in the confirmation field.
+        <strong>Bound Dry-Run Preview &amp; <code>ERASE</code> confirmation:</strong> Dry-Run previews,
+        DSAR scans, and aged-issues scans make zero write requests. Live redaction requires typing
+        <code>ERASE</code> AND passing the SHA-256 <code>previewToken</code> and approved
+        <code>{ issueKey, updated }</code> snapshot returned by the preceding Dry-Run Preview. Changing
+        any scan parameter invalidates the preview, execution is restricted strictly to
+        <code>key IN (...)</code> from the preview, and issues modified concurrently in Jira are
+        skipped with a <code>changed_since_preview</code> flag.
+      </li>
+      <li>
+        <strong>Server-side licensing &amp; read-only Job Log:</strong> Paid-via-Atlassian license
+        checks run server-side using trusted Forge runtime context (fail-closed in production).
+        The Job Log (Tab 4) remains accessible in read-only mode to Jira Administrators even if a
+        license expires so historical accountability records are never locked away.
       </li>
     </ul>
 
@@ -63,32 +77,58 @@
     <ul>
       <li>
         <strong>ADF traversal:</strong> Issue descriptions and comments are processed as Atlassian
-        Document Format (ADF) JSON trees. The app replaces matching text nodes, removes matching
-        <code>mailto:</code> link marks, and replaces matching <code>@mention</code> nodes while
-        preserving surrounding document structure.
+        Document Format (ADF) JSON trees without mutating the input document. The app replaces matching
+        text nodes, strips matching <code>mailto:</code> and PII link marks (checking both raw and
+        percent-encoded URLs), redacts link titles, <code>expand</code> / <code>nestedExpand</code>
+        titles, and <code>status</code> text, and replaces matching <code>@mention</code> and smart-card
+        URL nodes while preserving surrounding ADF schema validity.
       </li>
       <li>
-        <strong>JSM internal-note preservation:</strong> Before calling
-        <code>PUT /rest/api/3/issue/{key}/comment/{id}</code>, the app reads each comment's
-        <code>jsdPublic</code> boolean and passes
+        <strong>Fail-closed JSM internal-note preservation:</strong> Comments are fetched with
+        <code>expand=properties</code>. In Jira Service Management projects
+        (<code>projectTypeKey === 'service_desk'</code>), the app verifies each comment's
+        <code>jsdPublic</code> boolean (or <code>sd.public.comment</code> property) and passes
         <code>sd.public.comment = { internal: !jsdPublic }</code> together with any existing role or
-        group <code>visibility</code> restriction so internal agent notes keep their internal flag.
+        group <code>visibility</code> restriction on <code>PUT /comment</code>. If a JSM comment's
+        visibility state cannot be verified, the app fails closed: it skips the <code>PUT</code> and
+        emits a <code>jsm_visibility_unknown</code> manual-review flag. On non-JSM Jira projects,
+        <code>sd.public.comment</code> is not added.
       </li>
       <li>
-        <strong>Notifications:</strong> Issue field updates call
-        <code>PUT /rest/api/3/issue/{key}?notifyUsers=false</code> to suppress issue-update emails.
-        Jira Cloud's comment update endpoint (<code>PUT /rest/api/3/issue/{key}/comment/{id}</code>)
-        does not support <code>notifyUsers=false</code>.
+        <strong>Silent notifications:</strong> Both issue field updates
+        (<code>PUT /rest/api/3/issue/{key}?notifyUsers=false</code>) and comment updates
+        (<code>PUT /rest/api/3/issue/{key}/comment/{id}?notifyUsers=false</code>) pass
+        <code>notifyUsers=false</code> to suppress Jira update notifications.
       </li>
       <li>
-        <strong>CSV formula escaping:</strong> Exported DSAR and job-report CSV cells prefix leading
-        <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab, or carriage-return
-        characters with an apostrophe (<code>'</code>).
+        <strong>Resilient per-field updates &amp; Forge 25s time-budget guard:</strong> URL custom
+        fields are flagged (<code>url_custom_field</code>) rather than overwritten with plain text.
+        If a multi-field <code>PUT /issue</code> returns HTTP 400, the app retries field-by-field so
+        one uneditable custom field does not block redacting Summary or Description. Before each write,
+        the app checks Forge's <code>invocationRemainingTimeInMillis()</code> and stops cleanly when
+        less than 4.5 seconds remain, returning a partial report (<code>completed: false</code>,
+        <code>pendingIssueKeys</code>). Job Log writes use concurrency-safe per-job keys
+        (<code>gdpr:job:*</code>) wrapped in <code>try/catch</code> so a transient storage error never
+        discards an already-executed report.
       </li>
       <li>
-        <strong>Report checksum:</strong> Each live erasure job report includes a SHA-256 checksum
-        computed over its JSON payload. This checksum detects accidental modification after export;
-        it is not a cryptographic signature or independent legal proof of complete erasure.
+        <strong>CSV formula escaping:</strong> Exported DSAR, job-report, and Job Log CSV cells
+        prefix an apostrophe (<code>'</code>) whenever a cell begins with <code>=</code>, <code>+</code>,
+        <code>-</code>, <code>@</code>, <code>|</code> (including after leading whitespace or UTF-8 BOM),
+        tab, or carriage return, and quote RFC 4180 delimiters.
+      </li>
+      <li>
+        <strong>Report checksum &amp; independent SHA-256 verification:</strong> Each live erasure job
+        report includes a <code>checksumSha256</code> computed over its sanitized JSON payload (with
+        raw literal <code>text ~</code> terms and account IDs redacted from <code>scopeJql</code>).
+        To verify an archived JSON report independently:
+        (1) parse the exported JSON object,
+        (2) remove the top-level <code>checksumSha256</code> property while keeping the remaining key order unchanged and serialize it as compact UTF-8 JSON (<code>JSON.stringify(rest)</code> with no indentation), and
+        (3) compute SHA-256 over those UTF-8 bytes and compare <code>sha256:&lt;hex&gt;</code> against both the report's <code>checksumSha256</code> and the corresponding full checksum in the Job Log CSV.
+        Example one-liner with Node.js:
+        <code>node -e "const fs=require('fs'),c=require('crypto');const {checksumSha256,...p}=JSON.parse(fs.readFileSync('report.json','utf8'));console.log('sha256:'+c.createHash('sha256').update(JSON.stringify(p),'utf8').digest('hex')===checksumSha256);"</code>
+        This checksum detects accidental modification after export; it is not a cryptographic signature
+        or independent legal proof of complete erasure.
       </li>
     </ul>
 
@@ -96,25 +136,31 @@
     <div class="callout callout--warn">
       <ul>
         <li>
-          <strong>Immutable Jira changelog:</strong> Jira Cloud REST API v3 does not allow editing or
-          deleting historical issue <code>changelog</code> entries. The app checks up to 100 changelog
-          entries per issue and flags matching issue keys (<code>changelog_immutable</code>) for manual
-          action (such as cloning or deleting the issue).
+          <strong>Immutable Jira changelog (pre-existing &amp; newly created by redaction):</strong>
+          Jira Cloud REST API v3 does not allow editing or deleting issue <code>changelog</code> entries.
+          Overwriting any issue field leaves its previous value in Jira issue History, so the app
+          automatically flags every issue with redacted fields (<code>changelog_created_by_redaction</code>)
+          and checks up to 100 existing changelog entries (<code>changelog_immutable</code>,
+          <code>changelog_truncated</code>, <code>changelog_unavailable</code>) for manual action
+          (such as cloning or deleting the issue).
         </li>
         <li>
-          <strong>Binary attachments:</strong> PDFs, screenshots, and other binary files cannot be
-          text-redacted in place. Matching filenames (<code>attachment_filename</code>) and issues with
-          attachments (<code>attachments_present</code>) are flagged for manual review or deletion.
+          <strong>Binary attachments &amp; URL custom fields:</strong> PDFs, screenshots, and other
+          binary files cannot be text-redacted in place, and URL custom fields reject non-URL placeholder
+          text. Matching filenames (<code>attachment_filename</code>), issues with attachments
+          (<code>attachments_present</code>), and matching URL fields (<code>url_custom_field</code>)
+          are flagged for manual review or deletion.
         </li>
         <li>
-          <strong>User profiles:</strong> Matching Reporter fields are flagged
-          (<code>user_account_field</code>). Use Atlassian Admin account anonymization or deletion for
-          user account records.
+          <strong>User profiles &amp; permission boundaries:</strong> Matching Reporter fields are
+          flagged (<code>user_account_field</code>). Use Atlassian Admin account anonymization or
+          deletion for user account records. All scans run under <code>asUser()</code> and therefore
+          only cover issues and comments visible to the executing administrator; worklogs are not scanned.
         </li>
         <li>
           <strong>Job log rotation:</strong> Forge Key-Value Storage keeps only the latest 100 live
-          redaction entries and overwrites older entries. Export and store JSON or CSV job reports
-          externally if long-term retention is required.
+          redaction entries (<code>gdpr:job:*</code>) and rotates older entries. Export the Job Log CSV
+          or archive each run's JSON/CSV report externally if long-term retention is required.
         </li>
       </ul>
     </div>
