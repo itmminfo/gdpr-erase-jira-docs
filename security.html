@@ -152,10 +152,11 @@
           are flagged for manual review or deletion.
         </li>
         <li>
-          <strong>User profiles &amp; permission boundaries:</strong> Matching Reporter fields are
-          flagged (<code>user_account_field</code>). Use Atlassian Admin account anonymization or
-          deletion for user account records. All scans run under <code>asUser()</code> and therefore
-          only cover issues and comments visible to the executing administrator; worklogs are not scanned.
+          <strong>User profiles &amp; permission boundaries:</strong> Matching Reporter, Assignee, and
+          Creator fields are flagged (<code>user_account_field</code>). Use Atlassian Admin account
+          anonymization or deletion for user account records. All scans run under <code>asUser()</code>
+          and therefore only cover issues and comments visible to the executing administrator;
+          worklogs are not scanned.
         </li>
         <li>
           <strong>Job log rotation:</strong> Forge Key-Value Storage keeps only the latest 100 live

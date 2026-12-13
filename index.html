@@ -59,10 +59,10 @@
         <h3>2. DSAR Search &amp; CSV/JSON Export (Art. 15 support)</h3>
         <p>
           Read-only mention search across summaries, descriptions, comments, editable text custom fields,
-          URL custom fields, attachment filenames, Reporter, and immutable changelog history. Supports
-          Atlassian <code>Account ID</code> JQL scoping, Extra JQL filters, Next Batch pagination, and
-          explicit truncation warnings. Generates CSV (with spreadsheet formula prefixes escaped) and
-          JSON output for local copy by the administrator.
+          URL custom fields, attachment filenames, Reporter / Assignee / Creator user fields, and
+          immutable changelog history. Supports Atlassian <code>Account ID</code> JQL scoping, Extra
+          JQL filters, Next Batch pagination, and explicit truncation warnings. Generates CSV (with
+          spreadsheet formula prefixes escaped) and JSON output for local copy by the administrator.
         </p>
       </div>
       <div class="card">
@@ -115,11 +115,11 @@
           and matching URL custom fields (<code>url_custom_field</code>) for manual review or removal.
         </li>
         <li>
-          <strong>User profiles and visibility scope:</strong> Matching Reporter fields are flagged
-          (<code>user_account_field</code>) and must be handled through Atlassian Admin account
-          anonymization or deletion. Because all API calls execute via <code>asUser()</code>, scans
-          cover only issues, projects, security levels, and comments visible to the executing
-          administrator. Worklogs are not scanned.
+          <strong>User profiles and visibility scope:</strong> Matching Reporter, Assignee, and
+          Creator user fields are flagged (<code>user_account_field</code>) and must be handled
+          through Atlassian Admin account anonymization or deletion. Because all API calls execute
+          via <code>asUser()</code>, scans cover only issues, projects, security levels, and comments
+          visible to the executing administrator. Worklogs are not scanned.
         </li>
         <li>
           <strong>Per-run batch and coverage limits:</strong> Up to 50 issues per run (1-50

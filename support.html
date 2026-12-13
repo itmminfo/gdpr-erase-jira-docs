@@ -65,7 +65,7 @@
       <li><code>changelog_immutable</code>: Existing Jira issue History already contains matching text and cannot be edited via Jira Cloud API.</li>
       <li><code>attachment_filename</code> / <code>attachments_present</code>: Binary files (PDFs, images, documents) cannot be redacted in place. Inspect and remove them manually if needed.</li>
       <li><code>url_custom_field</code>: A URL custom field matched target data and cannot be overwritten with plain placeholder text; clear or edit it manually.</li>
-      <li><code>user_account_field</code>: The issue Reporter matches the target user. Use Atlassian Admin account anonymization or deletion for user account records.</li>
+      <li><code>user_account_field</code>: The issue Reporter, Assignee, or Creator matches the target user. Use Atlassian Admin account anonymization or deletion for user account records.</li>
       <li><code>jsm_visibility_unknown</code>: A JSM comment had an unverified internal/public flag and was skipped to prevent accidental exposure to portal customers.</li>
       <li><code>changed_since_preview</code>: An issue was edited concurrently in Jira between Dry-Run Preview and execution, so it was skipped to protect newer edits.</li>
       <li><code>comments_truncated</code> / <code>changelog_truncated</code> / <code>changelog_unavailable</code>: Coverage signals shown whenever an issue exceeds 200 comments, exceeds 100 changelog entries, or the changelog endpoint returns an HTTP error.</li>
