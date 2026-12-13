@@ -59,66 +59,89 @@
       <li>
         <strong>Bound Dry-Run Preview &amp; <code>ERASE</code> confirmation:</strong> Dry-Run previews,
         DSAR scans, and aged-issues scans make zero write requests. Live redaction requires typing
-        <code>ERASE</code> AND passing the server-keyed HMAC-SHA256 <code>previewToken</code>
-        (keyed with a per-installation 256-bit secret in Forge encrypted secret storage,
-        <code>gdpr:preview-hmac-key:v1</code>) together with the signed <code>previewNonce</code>
-        and approved <code>{ issueKey, updated }</code> snapshot returned by the preceding Dry-Run
-        Preview. The HMAC binds all scan parameters, approved issue versions, scanned counts,
-        truncation/approximate-total metadata, carried non-editable flags, and a 24-hour expiration.
-        Verified preview tokens are claimed atomically as single-use locks in Forge KVS
-        (<code>gdpr:preview-used:*</code> with <code>keyPolicy: 'FAIL_IF_EXISTS'</code> and 25-hour
-        TTL) to prevent cross-container replay. Changing any scan parameter invalidates the preview,
-        execution is restricted strictly to <code>key IN (...)</code> from the preview, and issues
-        modified concurrently or missing in Jira are skipped with <code>changed_since_preview</code>
-        or <code>missing_since_preview</code> flags.
+        <code>ERASE</code>, verifying the executing administrator's Atlassian <code>accountId</code>
+        (preferring Forge's trusted <code>context.accountId</code> and aborting before token claim if
+        unverifiable), AND passing the server-keyed HMAC-SHA256 <code>previewToken</code>
+        (keyed with a per-installation 256-bit secret read fresh from Forge encrypted secret storage,
+        <code>gdpr:preview-hmac-key:v1</code>, with no cross-tenant in-process cache) together with
+        the signed <code>previewNonce</code> and approved <code>{ issueKey, updated }</code> snapshot
+        returned by the preceding Dry-Run Preview. The HMAC binds all scan parameters, the executing
+        operator, pinned custom field and URL field IDs, approved issue versions, scanned counts,
+        truncation/approximate-total metadata, carried non-editable flags (with omitted-flag counts),
+        and a 24-hour expiration. Verified preview tokens are claimed atomically as single-use locks
+        in Forge KVS (<code>gdpr:preview-used:*</code> with <code>keyPolicy: 'FAIL_IF_EXISTS'</code>
+        and 25-hour TTL) to prevent cross-container replay. Before each issue mutation, the app
+        acquires a 90-second per-issue KVS lease (<code>gdpr:issue-lock:*</code>) and re-verifies
+        <code>fields.updated</code> immediately before the first PUT. Changing any scan parameter
+        invalidates the preview, execution is restricted strictly to <code>key IN (...)</code> from
+        the preview (falling back per-key if an approved issue was deleted), and issues that were
+        modified concurrently, locked, deleted, or no longer match are skipped with explicit flags
+        (<code>changed_since_preview</code>, <code>concurrent_execution_locked</code>,
+        <code>missing_since_preview</code>, <code>no_longer_matches_since_preview</code>).
       </li>
       <li>
         <strong>Server-side licensing &amp; read-only Job Log:</strong> Paid-via-Atlassian license
         checks run server-side using trusted Forge runtime context (fail-closed in production).
         The Job Log (Tab 4) remains accessible in read-only mode to Jira Administrators even if a
-        license expires so historical accountability records are never locked away.
+        license expires, while the app remains installed, so historical accountability records are
+        never locked away.
       </li>
     </ul>
 
     <h2>3. Redaction Mechanics, JSM Comments &amp; Exports</h2>
     <ul>
       <li>
-        <strong>ADF traversal:</strong> Issue descriptions and comments are processed as Atlassian
-        Document Format (ADF) JSON trees without mutating the input document. The app replaces matching
-        text nodes, strips matching <code>mailto:</code> and PII link marks (checking both raw and
-        percent-encoded URLs), redacts link titles, <code>expand</code> / <code>nestedExpand</code>
-        titles, and <code>status</code> text, and replaces matching <code>@mention</code> and smart-card
-        URL nodes while preserving surrounding ADF schema validity.
+        <strong>ADF traversal:</strong> Issue descriptions, environments, editable rich-text custom
+        fields, and comments are processed as Atlassian Document Format (ADF) JSON trees without
+        mutating the input document. The app replaces matching text nodes, strips matching
+        <code>mailto:</code> and PII link marks across both text and media nodes (using per-token
+        percent-decoding up to 2 passes so a malformed <code>%</code> never hides encoded PII),
+        redacts <code>media.attrs.alt</code>, link titles, <code>expand</code> /
+        <code>nestedExpand</code> titles, and <code>status</code> text, and replaces matching
+        <code>@mention</code> and smart-card URL nodes while preserving ADF schema validity.
+        Matches split across multiple ADF formatting marks or line breaks (<code>cross_node_match</code>),
+        matches inside non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>),
+        and numeric-only PII presets matching digits inside URLs/smart cards
+        (<code>url_numeric_preset_match</code>) are flagged for manual review and surfaced in DSAR
+        rather than blindly rewriting formatting or breaking numeric URL IDs.
       </li>
       <li>
         <strong>Fail-closed JSM internal-note preservation:</strong> Comments are fetched with
-        <code>expand=properties</code>. In Jira Service Management projects
+        <code>expand=properties</code>. Only explicitly known non-JSM Jira project types
+        (<code>software</code>, <code>business</code>, <code>product_discovery</code>) bypass JSM
+        internal-note verification. In Jira Service Management projects
         (<code>projectTypeKey === 'service_desk'</code>) or whenever a project's
-        <code>projectTypeKey</code> is missing/unverified, the app verifies each comment's
+        <code>projectTypeKey</code> is missing or unrecognized, the app verifies each comment's
         <code>jsdPublic</code> boolean (or <code>sd.public.comment</code> property) and passes
         <code>sd.public.comment = { internal: !jsdPublic }</code> together with any existing role or
         group <code>visibility</code> restriction on <code>PUT /comment</code>. If a comment's
         visibility state cannot be verified, the app fails closed: it skips the <code>PUT</code> and
         emits a <code>jsm_visibility_unknown</code> manual-review flag. On explicitly non-JSM Jira
-        projects (such as <code>software</code> or <code>business</code>), <code>sd.public.comment</code>
-        is not added.
+        projects, <code>sd.public.comment</code> is not added.
       </li>
       <li>
-        <strong>Silent notifications:</strong> Both issue field updates
-        (<code>PUT /rest/api/3/issue/{key}?notifyUsers=false</code>) and comment updates
-        (<code>PUT /rest/api/3/issue/{key}/comment/{id}?notifyUsers=false</code>) pass
-        <code>notifyUsers=false</code> to suppress Jira update notifications.
+        <strong>Silent notifications &amp; locked-workflow editing:</strong> Issue field updates pass
+        <code>PUT /rest/api/3/issue/{key}?notifyUsers=false&amp;overrideEditableFlag=true</code>
+        (automatically falling back without <code>overrideEditableFlag</code> if rejected by Jira
+        for <code>asUser()</code>) and comment updates pass
+        <code>PUT /rest/api/3/issue/{key}/comment/{id}?notifyUsers=false</code> to suppress Jira
+        update notifications.
       </li>
       <li>
-        <strong>Resilient per-field updates &amp; Forge 25s time-budget guard:</strong> URL custom
-        fields are flagged (<code>url_custom_field</code>) rather than overwritten with plain text.
-        If a multi-field <code>PUT /issue</code> returns HTTP 400, the app retries field-by-field so
-        one uneditable custom field does not block redacting Summary or Description. Before each write,
-        the app checks Forge's <code>invocationRemainingTimeInMillis()</code> and stops cleanly when
-        less than 4.5 seconds remain, returning a partial report (<code>completed: false</code>,
-        <code>pendingIssueKeys</code>). Job Log writes use concurrency-safe per-job keys
-        (<code>gdpr:job:*</code>) wrapped in <code>try/catch</code> so a transient storage error never
-        discards an already-executed report.
+        <strong>Resilient updates, 429/5xx retries, Forge 25s time-budget guard &amp; write-ahead Job Log:</strong>
+        URL custom fields are flagged (<code>url_custom_field</code>) rather than overwritten with
+        plain text. Jira API calls use per-request timeouts and bounded retries on HTTP 429/502/503/504
+        honoring <code>Retry-After</code> within the remaining Forge budget. If a multi-field
+        <code>PUT /issue</code> returns HTTP 400, the app retries field-by-field; transient 429/5xx
+        write errors mark the issue pending (<code>completed: false</code>). Both read scans (7.5s
+        buffer) and live execution (dynamic 8s+ buffer) check
+        <code>invocationRemainingTimeInMillis()</code> and stop cleanly with explicit
+        <code>resumeIssueKeys</code> / <code>pendingIssueKeys</code>. Before the first Jira write,
+        the app persists a write-ahead <code>in_progress</code> Job Log entry in Forge KVS
+        (<code>gdpr:job:*</code>) and atomically overwrites the same per-job key on completion
+        (skipping KVS pruning when less than 15s remain). Full JSON/CSV reports remain accessible in
+        the browser session across consecutive batches until explicitly dismissed or the page is
+        reloaded, while summary metadata and SHA-256 checksums persist in Forge Storage Job Log.
       </li>
       <li>
         <strong>CSV formula escaping:</strong> Exported DSAR, job-report, and Job Log CSV cells
@@ -128,15 +151,17 @@
       </li>
       <li>
         <strong>Report checksum &amp; independent SHA-256 verification:</strong> Each live erasure job
-        report includes a <code>checksumSha256</code> computed over its sanitized JSON payload (with
-        free-text <code>~</code> / <code>!~</code> phrases, standard/custom text-field comparisons,
-        and quoted or unquoted user account IDs redacted from <code>scopeJql</code>).
-        To verify an archived JSON report independently:
-        (1) parse the exported JSON object,
+        report includes a <code>checksumSha256</code> computed over its sanitized JSON payload (using
+        an allowlist of safe structural JQL fields so free-text <code>~</code> / <code>!~</code>
+        phrases, custom/JSM field values, quoted fields, nested <code>IN</code> / <code>WAS IN</code>
+        lists, and quoted or unquoted user account IDs are redacted from <code>scopeJql</code>).
+        To verify an archived JSON report independently (save the file as UTF-8, e.g. in PowerShell use
+        <code>Set-Content -Encoding utf8 report.json</code>):
+        (1) parse the exported UTF-8 JSON object (stripping any leading UTF-8 BOM),
         (2) remove the top-level <code>checksumSha256</code> property while keeping the remaining key order unchanged and serialize it as compact UTF-8 JSON (<code>JSON.stringify(rest)</code> with no indentation), and
         (3) compute SHA-256 over those UTF-8 bytes and compare <code>sha256:&lt;hex&gt;</code> against both the report's <code>checksumSha256</code> and the corresponding full checksum in the Job Log CSV.
-        Example one-liner with Node.js:
-        <code>node -e "const fs=require('fs'),c=require('crypto');const {checksumSha256,...p}=JSON.parse(fs.readFileSync('report.json','utf8'));console.log('sha256:'+c.createHash('sha256').update(JSON.stringify(p),'utf8').digest('hex')===checksumSha256);"</code>
+        Example one-liner with Node.js (strips UTF-8 BOM automatically):
+        <code>node -e "const fs=require('fs'),c=require('crypto');const raw=fs.readFileSync('report.json','utf8').replace(/^\uFEFF/,'');const {checksumSha256,...p}=JSON.parse(raw);console.log('sha256:'+c.createHash('sha256').update(JSON.stringify(p),'utf8').digest('hex')===checksumSha256);"</code>
         This checksum detects accidental modification after export; it is not a cryptographic signature
         or independent legal proof of complete erasure.
       </li>
@@ -167,6 +192,18 @@
           manually or use Atlassian Admin account anonymization or deletion for user account records.
           All scans run under <code>asUser()</code> and therefore only cover issues and comments
           visible to the executing administrator; worklogs are not scanned.
+        </li>
+        <li>
+          <strong>ADF cross-node formatting, non-text attributes &amp; term-only DSAR scope:</strong>
+          Phrases split across ADF formatting marks or hard breaks (<code>cross_node_match</code>),
+          non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), and numeric
+          PII detectors inside URLs (<code>url_numeric_preset_match</code>) are surfaced as manual
+          review flags and DSAR entries rather than auto-rewritten. Term-only DSAR searches without
+          an Account ID (or auto-resolved email) rely on Jira's <code>text ~</code> index and cannot
+          discover role-only, attachment-only, or changelog-only issues without an Account ID or
+          Extra JQL scope. Up to 25 editable text custom fields and 15 URL custom fields are scanned
+          per run, with all skipped counts and hidden watcher lists (<code>watchers_partial</code>)
+          reported explicitly.
         </li>
         <li>
           <strong>Job log rotation:</strong> Forge Key-Value Storage keeps only the latest 100 live
