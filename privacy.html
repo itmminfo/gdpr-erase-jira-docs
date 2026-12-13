@@ -130,17 +130,17 @@
       </thead>
       <tbody>
         <tr>
-          <td>Jira issue summaries, ADF descriptions, comments, editable text custom fields, URL custom fields, attachment filenames, changelog entries, reporter / assignee / creator info</td>
+          <td>Jira issue summaries, ADF descriptions, comments, editable text custom fields, URL custom fields, attachment filenames, changelog entries, reporter / assignee / creator / watcher info</td>
           <td>Read in memory only during an administrator-initiated scan (<code>asUser()</code>); modified only after reviewing Dry-Run Preview and typing <code>ERASE</code>. Matching excerpts appear in the browser session for review or local CSV/JSON copy.</td>
           <td><strong>Not persisted.</strong></td>
         </tr>
         <tr>
           <td>Subject search terms (names, emails, phones, IDs, target <code>accountId</code>)</td>
-          <td>Used in memory during the scan. In the browser-session Erasure Job Report JSON, literal <code>text ~ "..."</code> terms and account IDs inside <code>scopeJql</code> are automatically replaced with <code>[REDACTED-SEARCH-TERM]</code> / <code>[REDACTED-ACCOUNT-ID]</code>.</td>
+          <td>Used in memory during the scan. In the browser-session Erasure Job Report JSON, literal search phrases, custom-field filter values, and quoted/unquoted account IDs inside <code>scopeJql</code> are automatically replaced with <code>[REDACTED-SEARCH-TERM]</code> / <code>[REDACTED-ACCOUNT-ID]</code>.</td>
           <td><strong>Not persisted.</strong> Neither raw search terms nor hashes of search terms are saved in Forge Storage.</td>
         </tr>
         <tr>
-          <td>Job Log (per-job keys <code>gdpr:job:*</code>, plus legacy <code>gdpr:audit-ledger:v1</code> in Forge Key-Value Storage)</td>
+          <td>Job Log (per-job keys <code>gdpr:job:*</code>, plus legacy <code>gdpr:audit-ledger:v1</code> which is automatically deleted once 100 newer per-job entries rotate it out)</td>
           <td>Written atomically when a live redaction run finishes; read when opening the Job Log tab (remains readable in read-only mode to Jira Administrators even if a license expires).</td>
           <td>
             Up to 100 latest entries inside the Customer's Forge Storage: <code>jobId</code> (UUID),
@@ -155,23 +155,35 @@
             (SHA-256 checksum of the JSON job report).
           </td>
         </tr>
+        <tr>
+          <td>Ephemeral preview-binding &amp; replay-guard keys (<code>gdpr:preview-hmac-key:v1</code>, <code>gdpr:preview-used:*</code>)</td>
+          <td>Used server-side to authenticate Dry-Run preview tokens (HMAC-SHA256) and prevent executing the same preview twice across Forge invocations.</td>
+          <td>
+            One random 256-bit HMAC key in Forge encrypted secret storage and 25-hour auto-expiring
+            single-use lock timestamps (<code>{ usedAt }</code>). Contains <strong>zero personal data</strong>,
+            issue keys, issue text, or search terms.
+          </td>
+        </tr>
       </tbody>
     </table>
 
     <h2>5. Jira Permissions (Scopes in manifest.yml)</h2>
     <ul>
-      <li><code>read:jira-work</code> - read issue fields, editable text custom fields, URL custom fields, comments (with <code>expand=properties</code>), attachments, and changelogs via Jira Cloud REST API v3.</li>
+      <li><code>read:jira-work</code> - read issue fields, editable text custom fields, URL custom fields, comments (with <code>expand=properties</code>), watchers, attachments, and changelogs via Jira Cloud REST API v3.</li>
       <li><code>write:jira-work</code> - overwrite matched text in issue fields and comments only after the administrator reviews Dry-Run Preview and types <code>ERASE</code>.</li>
       <li><code>read:jira-user</code> - call <code>/rest/api/3/myself</code> to record the executing administrator's Atlassian <code>accountId</code> in the job report and job log.</li>
-      <li><code>storage:app</code> - store the 100-entry job log inside Atlassian Forge Key-Value Storage.</li>
+      <li><code>storage:app</code> - store the 100-entry job log, per-installation HMAC secret key, and 25-hour single-use preview execution locks inside Atlassian Forge Key-Value Storage.</li>
     </ul>
 
     <h2>6. Retention &amp; Uninstall Lifecycle</h2>
     <p>
       The Job Log stores at most the 100 most recent live redaction entries inside the Customer's
-      Atlassian Forge Key-Value Storage; older per-job entries are automatically rotated when new runs
-      are recorded. If your organization requires longer retention, copy and store the JSON or CSV job
-      report (or export the Job Log CSV) in your own archive.
+      Atlassian Forge Key-Value Storage; older per-job entries (and any legacy
+      <code>gdpr:audit-ledger:v1</code> entry once surpassed by 100 newer runs) are automatically
+      rotated and deleted. Single-use preview execution locks (<code>gdpr:preview-used:*</code>,
+      containing no personal data) expire automatically after 25 hours. If your organization requires
+      longer retention for job records, copy and store the JSON or CSV job report (or export the Job
+      Log CSV) in your own archive.
     </p>
     <p>
       Uninstalling the app from a Jira Cloud site revokes its access immediately. Under Atlassian's

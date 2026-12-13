@@ -47,11 +47,12 @@
         <h3>1. Dry-Run &amp; Text Redaction (Art. 17 support)</h3>
         <p>
           Runs a read-only preview of matched fields and comments (up to 3 before/after snippets per
-          field or comment) bound via a preview token to the approved issue keys before changing Jira.
-          Updates plain text and Atlassian Document Format (ADF) nodes, removes matching
-          <code>mailto:</code> links and <code>@mentions</code>, preserves Jira Service Management
-          internal-note flags (<code>sd.public.comment</code>) and comment visibility restrictions
-          (failing closed when JSM visibility cannot be verified), passes <code>notifyUsers=false</code>
+          field or comment) bound via an HMAC-SHA256 preview token and single-use replay lock to the
+          approved issue keys and scan snapshot before changing Jira. Updates plain text and
+          Atlassian Document Format (ADF) nodes, removes matching <code>mailto:</code> links and
+          <code>@mentions</code>, preserves Jira Service Management internal-note flags
+          (<code>sd.public.comment</code>) and comment visibility restrictions (failing closed when
+          JSM visibility or project type cannot be verified), passes <code>notifyUsers=false</code>
           on both field and comment updates, and requires typing <code>ERASE</code> before writing changes.
         </p>
       </div>
@@ -59,7 +60,7 @@
         <h3>2. DSAR Search &amp; CSV/JSON Export (Art. 15 support)</h3>
         <p>
           Read-only mention search across summaries, descriptions, comments, editable text custom fields,
-          URL custom fields, attachment filenames, Reporter / Assignee / Creator user fields, and
+          URL custom fields, attachment filenames, Reporter / Assignee / Creator / Watcher user fields, and
           immutable changelog history. Supports Atlassian <code>Account ID</code> JQL scoping, Extra
           JQL filters, Next Batch pagination, and explicit truncation warnings. Generates CSV (with
           spreadsheet formula prefixes escaped) and JSON output for local copy by the administrator.
@@ -69,7 +70,7 @@
         <h3>3. Aged Resolved Issues Scan (Art. 5 support)</h3>
         <p>
           Scans resolved issues older than a chosen number of days for emails, EU/US phone numbers
-          (with date and IPv4 exclusion), MOD-97 validated EU/EEA IBANs, Polish PESEL (checksum and
+          (with date and IPv4 exclusion), MOD-97 validated ISO 13616 IBANs, Polish PESEL (checksum and
           calendar date), Polish NIP / PL VAT, US SSN, and Luhn-validated payment card numbers.
           Supports Extra JQL, Next Batch pagination, and one-click handoff to Tab 1 in
           <code>art5_retention_erasure</code> mode. Issue age alone does not define legal retention;
@@ -115,20 +116,21 @@
           and matching URL custom fields (<code>url_custom_field</code>) for manual review or removal.
         </li>
         <li>
-          <strong>User profiles and visibility scope:</strong> Matching Reporter, Assignee, and
-          Creator user fields are flagged (<code>user_account_field</code>) and must be handled
-          through Atlassian Admin account anonymization or deletion. Because all API calls execute
-          via <code>asUser()</code>, scans cover only issues, projects, security levels, and comments
-          visible to the executing administrator. Worklogs are not scanned.
+          <strong>User profiles and visibility scope:</strong> Matching Reporter, Assignee, Creator,
+          and Watcher user fields are flagged (<code>user_account_field</code>) and must be handled
+          through Atlassian Admin account anonymization or deletion (or manual watcher removal).
+          Because all API calls execute via <code>asUser()</code>, scans cover only issues, projects,
+          security levels, and comments visible to the executing administrator. Worklogs are not scanned.
         </li>
         <li>
           <strong>Per-run batch and coverage limits:</strong> Up to 50 issues per run (1-50
           configurable in redaction with default 10 recommended to stay within Forge's 25-second
-          synchronous limit, up to 50 in DSAR export, up to 40 in aged-issues scan), up to 25 editable
-          text custom fields (prioritizing <code>textarea</code> and <code>textfield</code>, reporting
-          any skipped fields), up to 200 comments per issue (flagging <code>comments_truncated</code>),
-          up to 100 changelog entries per issue, and up to 20 literal search terms (one per line,
-          minimum 3 characters each, whole-word matching enabled by default).
+          synchronous limit, 1-50 in DSAR export with default 50, and 1-50 in aged-issues scan with
+          default 40), up to 25 editable text custom fields (prioritizing <code>textarea</code> and
+          <code>textfield</code>, reporting any skipped fields), up to 200 comments per issue
+          (flagging <code>comments_truncated</code>), up to 100 changelog entries per issue, and up
+          to 20 literal search terms (one per line, minimum 3 characters each, whole-word matching
+          enabled by default).
         </li>
       </ul>
     </div>

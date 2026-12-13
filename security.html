@@ -59,11 +59,18 @@
       <li>
         <strong>Bound Dry-Run Preview &amp; <code>ERASE</code> confirmation:</strong> Dry-Run previews,
         DSAR scans, and aged-issues scans make zero write requests. Live redaction requires typing
-        <code>ERASE</code> AND passing the SHA-256 <code>previewToken</code> and approved
-        <code>{ issueKey, updated }</code> snapshot returned by the preceding Dry-Run Preview. Changing
-        any scan parameter invalidates the preview, execution is restricted strictly to
-        <code>key IN (...)</code> from the preview, and issues modified concurrently in Jira are
-        skipped with a <code>changed_since_preview</code> flag.
+        <code>ERASE</code> AND passing the server-keyed HMAC-SHA256 <code>previewToken</code>
+        (keyed with a per-installation 256-bit secret in Forge encrypted secret storage,
+        <code>gdpr:preview-hmac-key:v1</code>) together with the signed <code>previewNonce</code>
+        and approved <code>{ issueKey, updated }</code> snapshot returned by the preceding Dry-Run
+        Preview. The HMAC binds all scan parameters, approved issue versions, scanned counts,
+        truncation/approximate-total metadata, carried non-editable flags, and a 24-hour expiration.
+        Verified preview tokens are claimed atomically as single-use locks in Forge KVS
+        (<code>gdpr:preview-used:*</code> with <code>keyPolicy: 'FAIL_IF_EXISTS'</code> and 25-hour
+        TTL) to prevent cross-container replay. Changing any scan parameter invalidates the preview,
+        execution is restricted strictly to <code>key IN (...)</code> from the preview, and issues
+        modified concurrently or missing in Jira are skipped with <code>changed_since_preview</code>
+        or <code>missing_since_preview</code> flags.
       </li>
       <li>
         <strong>Server-side licensing &amp; read-only Job Log:</strong> Paid-via-Atlassian license
@@ -86,13 +93,15 @@
       <li>
         <strong>Fail-closed JSM internal-note preservation:</strong> Comments are fetched with
         <code>expand=properties</code>. In Jira Service Management projects
-        (<code>projectTypeKey === 'service_desk'</code>), the app verifies each comment's
+        (<code>projectTypeKey === 'service_desk'</code>) or whenever a project's
+        <code>projectTypeKey</code> is missing/unverified, the app verifies each comment's
         <code>jsdPublic</code> boolean (or <code>sd.public.comment</code> property) and passes
         <code>sd.public.comment = { internal: !jsdPublic }</code> together with any existing role or
-        group <code>visibility</code> restriction on <code>PUT /comment</code>. If a JSM comment's
+        group <code>visibility</code> restriction on <code>PUT /comment</code>. If a comment's
         visibility state cannot be verified, the app fails closed: it skips the <code>PUT</code> and
-        emits a <code>jsm_visibility_unknown</code> manual-review flag. On non-JSM Jira projects,
-        <code>sd.public.comment</code> is not added.
+        emits a <code>jsm_visibility_unknown</code> manual-review flag. On explicitly non-JSM Jira
+        projects (such as <code>software</code> or <code>business</code>), <code>sd.public.comment</code>
+        is not added.
       </li>
       <li>
         <strong>Silent notifications:</strong> Both issue field updates
@@ -120,7 +129,8 @@
       <li>
         <strong>Report checksum &amp; independent SHA-256 verification:</strong> Each live erasure job
         report includes a <code>checksumSha256</code> computed over its sanitized JSON payload (with
-        raw literal <code>text ~</code> terms and account IDs redacted from <code>scopeJql</code>).
+        free-text <code>~</code> / <code>!~</code> phrases, standard/custom text-field comparisons,
+        and quoted or unquoted user account IDs redacted from <code>scopeJql</code>).
         To verify an archived JSON report independently:
         (1) parse the exported JSON object,
         (2) remove the top-level <code>checksumSha256</code> property while keeping the remaining key order unchanged and serialize it as compact UTF-8 JSON (<code>JSON.stringify(rest)</code> with no indentation), and
@@ -152,16 +162,18 @@
           are flagged for manual review or deletion.
         </li>
         <li>
-          <strong>User profiles &amp; permission boundaries:</strong> Matching Reporter, Assignee, and
-          Creator fields are flagged (<code>user_account_field</code>). Use Atlassian Admin account
-          anonymization or deletion for user account records. All scans run under <code>asUser()</code>
-          and therefore only cover issues and comments visible to the executing administrator;
-          worklogs are not scanned.
+          <strong>User profiles &amp; permission boundaries:</strong> Matching Reporter, Assignee,
+          Creator, and Watcher fields are flagged (<code>user_account_field</code>). Remove watchers
+          manually or use Atlassian Admin account anonymization or deletion for user account records.
+          All scans run under <code>asUser()</code> and therefore only cover issues and comments
+          visible to the executing administrator; worklogs are not scanned.
         </li>
         <li>
           <strong>Job log rotation:</strong> Forge Key-Value Storage keeps only the latest 100 live
-          redaction entries (<code>gdpr:job:*</code>) and rotates older entries. Export the Job Log CSV
-          or archive each run's JSON/CSV report externally if long-term retention is required.
+          redaction entries (<code>gdpr:job:*</code>) and rotates older entries (automatically deleting
+          the legacy <code>gdpr:audit-ledger:v1</code> key once 100 newer per-job entries surpass it).
+          Export the Job Log CSV or archive each run's JSON/CSV report externally if long-term
+          retention is required.
         </li>
       </ul>
     </div>
