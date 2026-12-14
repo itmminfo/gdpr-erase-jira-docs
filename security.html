@@ -152,11 +152,15 @@
         nodes and percent-decoded URL boundaries so split-node or encoded suffixes such as
         <code>.au</code> / <code>%2Eau</code> never corrupt another person's email). Matches split
         across multiple ADF formatting marks or line breaks (<code>cross_node_match</code>), matches
-        inside non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), numeric-only
-        PII presets matching digits inside URLs/smart cards (<code>url_numeric_preset_match</code>),
-        and ambiguous literal <code>+</code> query parameters adjacent to email addresses
-        (<code>url_ambiguous_plus_email</code>) are flagged for manual review and surfaced in DSAR
-        rather than blindly rewriting formatting, breaking numeric URL IDs, or corrupting plus-addressed emails.
+        inside non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>),
+        numeric-only PII presets matching digits inside URLs/smart cards when presets are enabled
+        in Art. 17 or Art. 5 scans (<code>url_numeric_preset_match</code>), schemeless
+        <code>www.</code> tokens that are both syntactically valid RFC 5322 email addresses and
+        plausible URLs (<code>url_ambiguous_www_email</code>), and ambiguous literal <code>+</code>
+        query parameters adjacent to email addresses (<code>url_ambiguous_plus_email</code>) are
+        flagged for manual review (and surfaced in DSAR for subject-targeted matches) rather than
+        blindly rewriting formatting, breaking numeric URL IDs, or corrupting plus-addressed or
+        RFC 5322 emails.
       </li>
       <li>
         <strong>Fail-closed JSM internal-note preservation:</strong> Comments are fetched with
