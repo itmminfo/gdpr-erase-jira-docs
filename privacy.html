@@ -153,7 +153,9 @@
           <td>Job Log (per-job keys <code>gdpr:job:*</code>)</td>
           <td>Written fail-closed as a write-ahead <code>in_progress</code> record before the first Jira mutation (aborting with zero Jira writes if storage is unavailable) and updated on the same key when the run finishes; read when opening the Job Log tab (remains readable in read-only mode to Jira Administrators even if a license expires, while the app remains installed).</td>
           <td>
-            Up to 100 latest entries inside the Customer's Forge Storage: <code>jobId</code> (UUID),
+            Per-job summary entries inside the Customer's Forge Storage (the UI and CSV export
+            display at most the 100 latest entries; older keys beyond 100 are pruned best-effort in
+            time-bounded passes): <code>jobId</code> (UUID),
             <code>executedAt</code> (UTC timestamp), <code>status</code> (<code>in_progress</code>,
             <code>completed</code>, <code>completed_with_errors</code>, <code>partial</code>,
             <code>skipped</code>, <code>no_changes</code>, or <code>failed</code>),
@@ -171,14 +173,15 @@
           </td>
         </tr>
         <tr>
-          <td>Ephemeral preview-binding, replay-guard &amp; concurrency-lock keys (<code>gdpr:preview-hmac-key:v1</code>, <code>gdpr:preview-used:*</code>, <code>gdpr:issue-lock:*</code>, <code>gdpr:issue-lock:reclaim:*</code>)</td>
-          <td>Used server-side to authenticate Dry-Run preview tokens (HMAC-SHA256, read fresh from tenant-scoped KVS without cross-tenant process caching), prevent executing the same preview twice, and serialize concurrent edits and expired-lease takeovers on the same Jira issue key.</td>
+          <td>Ephemeral preview-binding, replay-guard &amp; concurrency-lock keys (<code>gdpr:preview-hmac-key:v1</code>, <code>gdpr:preview-used:*</code>, Custom Entity <code>issue-lease</code> key <code>gdpr:issue-lock:*</code>)</td>
+          <td>Used server-side to authenticate Dry-Run preview tokens (HMAC-SHA256, read fresh from tenant-scoped KVS without cross-tenant process caching), prevent executing the same preview twice, and serialize concurrent edits and conditional expired-lease takeovers on the same Jira issue key via Forge Custom Entity Store transactions.</td>
           <td>
             One random 256-bit HMAC key in Forge encrypted secret storage, single-use replay-guard
-            timestamps (<code>{ usedAt }</code>, 25-hour TTL), per-issue lease records
-            (<code>{ leaseId, attemptId, lockedAt, expiresAt }</code>, 90-second TTL plus explicit
-            timestamp expiry check), and atomic expired-lease takeover tickets under
-            <code>gdpr:issue-lock:reclaim:*</code> (same schema and 90-second TTL). Under Atlassian
+            timestamps (<code>{ usedAt }</code>, 25-hour TTL), and per-issue Custom Entity Store
+            <code>issue-lease</code> records
+            (<code>{ leaseId, attemptId, lockedAt, expiresAt }</code>, 90-second TTL plus atomic
+            conditional <code>kvs.transact()</code> verification of <code>attemptId</code> and
+            <code>expiresAt</code> on takeover and <code>leaseId</code> on release). Under Atlassian
             Forge KVS semantics, physical deletion of expired TTL keys is asynchronous and may take
             up to 48 hours after expiry. Contains <strong>zero personal data</strong>, issue text,
             or search terms.
@@ -192,23 +195,26 @@
       <li><code>read:jira-work</code> - read issue fields, editable text custom fields, URL custom fields, comments (with <code>expand=properties</code>), watchers, attachments, and changelogs via Jira Cloud REST API v3.</li>
       <li><code>write:jira-work</code> - overwrite matched text in issue fields and comments only after the administrator reviews Dry-Run Preview and types <code>ERASE</code>.</li>
       <li><code>read:jira-user</code> - call <code>/rest/api/3/user/search</code> during DSAR (up to 3 email identifiers per run, exact case-insensitive email match only) to resolve subject email addresses to Atlassian <code>accountId</code> values for Reporter/Assignee/Creator/Watcher discovery, and fall back to <code>/rest/api/3/myself</code> when Forge resolver <code>context.accountId</code> is unavailable.</li>
-      <li><code>storage:app</code> - store the 100-entry job log (skipped-field counts only; skipped field IDs appear in the browser-session Erasure Job Report JSON), per-installation HMAC secret key, 25-hour single-use preview execution locks, and 90-second per-issue concurrency leases and reclaim tickets inside Atlassian Forge Key-Value Storage.</li>
+      <li><code>storage:app</code> - store per-job log summaries (up to 100 latest displayed/exported with best-effort bounded pruning of older keys; skipped-field counts only, while skipped field IDs appear in the browser-session Erasure Job Report JSON), per-installation HMAC secret key, 25-hour single-use preview execution locks, and 90-second per-issue Custom Entity Store concurrency leases (<code>issue-lease</code>) inside Atlassian Forge Key-Value Storage.</li>
     </ul>
 
     <h2>6. Retention &amp; Uninstall Lifecycle</h2>
     <p>
-      The Job Log retains at most the 100 most recent live redaction entries inside the Customer's
-      Atlassian Forge Key-Value Storage; older per-job entries are rotated and deleted in bounded
-      passes (if a tight execution window skips pruning, the next Job Log read or run resumes
-      rotation). Individual Job Log entries cannot be manually edited or deleted in the app UI
-      (entries rotate out after 100 newer runs or are removed upon app uninstall). Single-use
-      preview execution locks (<code>gdpr:preview-used:*</code>, containing no personal data) carry
-      a 25-hour TTL, and per-issue concurrency leases (<code>gdpr:issue-lock:*</code>) and atomic
-      expired-lease reclaim tickets (<code>gdpr:issue-lock:reclaim:*</code>) carry a 90-second TTL
-      plus an explicit <code>expiresAt</code> timestamp checked on conflict; per Atlassian Forge KVS
-      documentation, asynchronous physical removal of expired TTL keys may take up to 48 hours after
-      expiry. If your organization requires longer retention for job records, copy and store the
-      JSON or CSV job report (or export the Job Log CSV) in your own archive.
+      The Job Log UI and CSV export display at most the 100 most recent live redaction entries from
+      the Customer's Atlassian Forge Key-Value Storage. Physical deletion of older per-job keys
+      beyond entry 100 runs best-effort in bounded, time-limited passes (up to 25 deletes per pass
+      when sufficient Forge execution time remains; if a tight execution window skips pruning, older
+      keys beyond 100 may temporarily remain in Forge Storage until a subsequent Job Log read or run
+      resumes pruning). Individual Job Log entries cannot be manually edited or deleted in the app UI
+      (entries rotate out via bounded pruning after newer runs or are removed upon app uninstall).
+      Single-use preview execution locks (<code>gdpr:preview-used:*</code>, containing no personal
+      data) carry a 25-hour TTL, and per-issue Custom Entity Store concurrency leases
+      (<code>issue-lease</code> key <code>gdpr:issue-lock:*</code>) carry a 90-second TTL plus
+      atomic conditional <code>kvs.transact()</code> verification of <code>attemptId</code> and
+      <code>expiresAt</code>; per Atlassian Forge KVS documentation, asynchronous physical removal
+      of expired TTL keys may take up to 48 hours after expiry. If your organization requires longer
+      retention for job records, copy and store the JSON or CSV job report (or export the Job Log
+      CSV) in your own archive.
     </p>
     <p>
       Uninstalling the app from a Jira Cloud site revokes its access immediately. Under Atlassian's

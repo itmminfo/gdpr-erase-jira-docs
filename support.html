@@ -73,7 +73,7 @@
       <li><code>changed_since_preview</code>: An issue or comment was edited concurrently in Jira between Dry-Run Preview and execution (or before a service-managed fallback write), returned an incomplete or mismatched freshness snapshot (missing <code>id</code>, <code>updated</code>, or <code>body</code>), or changed comment visibility, so it was skipped to protect newer edits.</li>
       <li><code>unapproved_item_since_preview</code>: A field or comment discovered during execution re-scan (for example after a transient <code>comments_unavailable</code> error or comment truncation during Dry-Run) was not part of the approved Dry-Run Preview and was skipped; re-run Dry-Run Preview to review and redact it.</li>
       <li><code>concurrent_execution_locked</code>: Another concurrent redaction run held a temporary per-issue lock on this ticket, so it was skipped to prevent lost updates.</li>
-      <li><code>missing_since_preview</code>: An approved issue or comment from Dry-Run Preview was deleted or no longer accessible when live execution ran, so it was skipped.</li>
+      <li><code>missing_since_preview</code>: An approved issue, field, or comment from Dry-Run Preview was deleted, became inaccessible, or vanished during live execution re-scan, so it was skipped.</li>
       <li><code>no_longer_matches_since_preview</code>: An approved issue no longer contained editable matches during live execution and was skipped.</li>
       <li><code>cross_node_match</code> / <code>adf_attribute_match</code> / <code>url_numeric_preset_match</code> / <code>url_ambiguous_plus_email</code>: A match spanned multiple ADF formatting marks/line breaks, lived inside non-URL smart-card <code>attrs.data</code>, matched a numeric PII detector inside a URL/smart card (preserved instead of breaking numeric URL IDs), or matched an email address after a literal <code>+</code> inside URL query parameters (ambiguous between a query space and a plus-addressed email). Review and edit manually.</li>
       <li><code>manual_review_flags_truncated</code>: More than 200 unique non-editable manual-review flags occurred in one preview batch; the exact omitted count is recorded in the Erasure Job Report.</li>
@@ -120,12 +120,15 @@
 
     <h3>How long are Job Log entries kept, and what happens if my license expires?</h3>
     <p>
-      Atlassian Forge Key-Value Storage keeps up to the 100 most recent live redaction runs
-      (per-job keys <code>gdpr:job:*</code>) and rotates older entries. Use the
-      <strong>Export Job Log CSV (Full SHA-256)</strong> button in Tab 4 or copy the JSON/CSV report
-      after each run for long-term archives. If a Marketplace license expires, Tab 4 remains accessible
-      in read-only mode to Jira Administrators while the app remains installed so past compliance
-      records stay available.
+      The Job Log UI and CSV export display at most the 100 most recent live redaction runs
+      (per-job keys <code>gdpr:job:*</code> in Atlassian Forge Key-Value Storage). Physical deletion
+      of older per-job keys beyond entry 100 runs best-effort in bounded, time-limited passes (up to
+      25 deletes per pass when sufficient execution budget remains), so entries beyond 100 may
+      temporarily remain in Forge Storage until a subsequent Job Log read or run finishes pruning.
+      Use the <strong>Export Job Log CSV (Full SHA-256)</strong> button in Tab 4 or copy the JSON/CSV
+      report after each run for long-term archives. If a Marketplace license expires, Tab 4 remains
+      accessible in read-only mode to Jira Administrators while the app remains installed so past
+      compliance records stay available.
     </p>
   </main>
 

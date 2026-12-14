@@ -60,9 +60,11 @@
       <li>
         <strong>Bound Dry-Run Preview &amp; <code>ERASE</code> confirmation:</strong> Dry-Run previews,
         DSAR scans, and aged-issues scans make zero write requests. Live redaction requires typing
-        <code>ERASE</code>, verifying the executing administrator's Atlassian <code>accountId</code>
-        (preferring Forge's trusted <code>context.accountId</code> and aborting before token claim if
-        unverifiable), AND passing the server-keyed HMAC-SHA256 <code>previewToken</code>
+        <code>ERASE</code>, resolving and verifying the executing administrator's Atlassian
+        <code>accountId</code> before HMAC signing and verification (preferring Forge's trusted
+        <code>context.accountId</code>, falling back to <code>/rest/api/3/myself</code> when absent,
+        and aborting before HMAC verification and token claim if unverifiable), AND passing the
+        server-keyed HMAC-SHA256 <code>previewToken</code>
         (keyed with a per-installation 256-bit secret read fresh from Forge encrypted secret storage,
         <code>gdpr:preview-hmac-key:v1</code>, with no cross-tenant in-process cache) together with
         the signed <code>previewNonce</code> and approved <code>{ issueKey, updated }</code> snapshot
@@ -72,29 +74,43 @@
         digests, and visibility (<code>approvedPlans</code>),
         scanned counts, truncation/approximate-total metadata, carried non-editable flags (with
         omitted-flag counts), and a 24-hour expiration (transparently compressed as <code>v2.z.</code>
-        when plain base64url exceeds 512 KB, with HMAC authenticated strictly before any inflation and
-        a 4 MB decompressed ceiling). Any field or comment recovered only during
-        execution re-scan (for example after a transient <code>comments_unavailable</code> error or
-        comment truncation during Dry-Run) is skipped and flagged
-        (<code>unapproved_item_since_preview</code>). Verified preview tokens are claimed atomically
+        above 64 KB plain base64url and bounded against the full UTF-8 <code>executeErasure</code>
+        request envelope to stay comfortably below Forge Bridge's 500 KB invoke request limit, with
+        HMAC authenticated strictly before any inflation and a 4 MB decompressed ceiling).
+        Approved plans are checked in both directions during execution re-scan: any field or comment
+        recovered only during execution re-scan (for example after a transient
+        <code>comments_unavailable</code> error or comment truncation during Dry-Run) is skipped and
+        flagged (<code>unapproved_item_since_preview</code>), and any approved field or comment that
+        disappeared or no longer matched during re-scan is explicitly flagged
+        (<code>missing_since_preview</code> / <code>no_longer_matches_since_preview</code>) and
+        recorded in <code>skippedIssueKeys</code> (while malformed HTTP 200 comment list payloads
+        fail closed as <code>comments_unavailable</code> and mark the run <code>partial</code>).
+        Verified preview tokens are claimed atomically
         as single-use locks in Forge KVS (<code>gdpr:preview-used:*</code> with
         <code>keyPolicy: 'FAIL_IF_EXISTS'</code> and 25-hour TTL; physical deletion by Forge KVS is
-        asynchronous and may take up to 48 hours after expiry) to prevent cross-container replay.
-        Before each issue mutation, the app acquires an ownership-checked 90-second per-issue KVS
-        lease (<code>gdpr:issue-lock:*</code> storing
-        <code>{ leaseId, attemptId, lockedAt, expiresAt }</code>, using atomic
-        <code>gdpr:issue-lock:reclaim:*</code> takeover tickets with <code>FAIL_IF_EXISTS</code> so
-        an expired lease is reclaimed safely even while Forge KVS lazy TTL cleanup is pending, and a
-        5-second near-expiry release safety margin), re-verifies non-empty
-        <code>fields.updated</code> immediately before the first PUT (failing closed if missing or
-        changed), re-verifies issue version and approved field digests before any service-managed
-        <code>overrideEditableFlag</code> or per-field HTTP 400 fallback PUT, and re-verifies each
-        comment's matching <code>id</code>, non-empty <code>updated</code> timestamp, valid
-        <code>body</code> matching the approved source digest, JSM visibility, and role/group
+        asynchronous and may take up to 48 hours after expiry) to prevent cross-container replay,
+        and are never released once any write succeeded or returned an ambiguous outcome (even if a
+        later issue encounters an authentication error).
+        Before each issue mutation, the app acquires a 90-second per-issue Custom Entity Store lease
+        (<code>issue-lease</code> key <code>gdpr:issue-lock:*</code> storing
+        <code>{ leaseId, attemptId, lockedAt, expiresAt }</code>): initial acquisition uses atomic
+        <code>FAIL_IF_EXISTS</code>, expired-lease takeover uses an atomic conditional
+        <code>kvs.transact().set()</code> checking exact previous <code>attemptId</code> and
+        <code>expiresAt &lt; now</code> (failing closed rather than issuing unconditional overwrites
+        if transactions are unavailable, so asynchronous TTL deletion racing a concurrent acquirer
+        cannot produce two lease owners), and ownership-checked release uses an atomic conditional
+        <code>kvs.transact().delete()</code> verifying <code>leaseId</code> and a 5-second
+        near-expiry safety margin. The app re-verifies non-empty <code>fields.updated</code> (with
+        response key and structure validation) immediately before the first PUT (failing closed if
+        missing, malformed, or changed), re-verifies issue version and approved field digests before
+        any service-managed <code>overrideEditableFlag</code> or per-field HTTP 400 fallback PUT,
+        and re-verifies each comment's matching <code>id</code>, non-empty <code>updated</code>
+        timestamp, schema-valid ADF <code>body</code> (top-level block nodes, allowlisted node and
+        mark types) matching the approved source digest, JSM visibility, and role/group
         visibility via <code>GET /comment/{id}?expand=properties</code> immediately before each
         <code>PUT /comment</code> and any <code>overrideEditableFlag</code> fallback (failing closed
         with zero PUTs if HTTP 200 omits <code>body</code>, mismatches <code>id</code>, or returns an
-        incomplete snapshot; a narrow race window between GET and PUT
+        invalid/incomplete snapshot; a narrow race window between GET and PUT
         remains because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing any
         scan parameter invalidates the preview, execution is restricted strictly to
         <code>key IN (...)</code> from the preview (falling back per-key if an approved issue was
@@ -275,9 +291,12 @@
           field counts recorded in the Job Log.
         </li>
         <li>
-          <strong>Job log rotation:</strong> Forge Key-Value Storage keeps up to the latest 100 live
-          redaction entries (<code>gdpr:job:*</code>) and rotates older entries in bounded passes.
-          Export the Job Log CSV or archive each run's JSON/CSV report externally if long-term
+          <strong>Job log display cap &amp; best-effort rotation:</strong> The Job Log UI and CSV export
+          display at most the 100 most recent live redaction entries (<code>gdpr:job:*</code>). Physical
+          pruning of older per-job keys beyond entry 100 runs best-effort in bounded time-limited passes
+          (up to 25 deletes per pass when sufficient execution budget remains; older keys beyond 100 may
+          temporarily remain in Forge Key-Value Storage until a subsequent Job Log read or run completes
+          pruning). Export the Job Log CSV or archive each run's JSON/CSV report externally if long-term
           retention is required.
         </li>
       </ul>

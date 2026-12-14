@@ -106,13 +106,14 @@
           raw Jira error prose), and skipped custom-field IDs after each live redaction run, keeping
           up to 20 session reports available across consecutive batches. Persists a fail-closed
           write-ahead <code>in_progress</code> record before the first Jira mutation (aborting with
-          0 Jira writes if storage is unavailable) and up to 100 recent job summaries in Atlassian
-          Forge Storage (per-job keys <code>gdpr:job:*</code>: job UUID, UTC timestamp, status
-          including <code>completed_with_errors</code> and <code>skipped</code>, mode, optional
-          case reference, operator <code>accountId</code>, modified/pending/skipped/skipped-field
-          counts, error count, completion/truncation flags, and full SHA-256 checksum). The Job Log
-          includes full CSV export and remains readable to Jira Administrators even if a license
-          expires, while the app remains installed.
+          0 Jira writes if storage is unavailable) and stores per-job summaries in Atlassian Forge
+          Storage (per-job keys <code>gdpr:job:*</code>: job UUID, UTC timestamp, status including
+          <code>completed_with_errors</code> and <code>skipped</code>, mode, optional case reference,
+          operator <code>accountId</code>, modified/pending/skipped/skipped-field counts, error count,
+          completion/truncation flags, and full SHA-256 checksum); the UI and CSV export display at
+          most the 100 most recent entries while older keys beyond 100 are pruned best-effort in
+          bounded time-limited passes. The Job Log includes full CSV export and remains readable to
+          Jira Administrators even if a license expires, while the app remains installed.
         </p>
       </div>
     </div>
@@ -173,8 +174,9 @@
           smart cards are detected and flagged for manual review (<code>cross_node_match</code>,
           <code>adf_attribute_match</code>) and included in DSAR exports rather than automatically
           rewritten. Numeric-only PII presets (NIP, PESEL, phone, card, SSN) matching digits inside
-          URLs or smart cards are flagged (<code>url_numeric_preset_match</code>) instead of
-          destroying the link or card automatically.
+          visible URLs, links, smart cards, or URL custom fields (except phone matches inside
+          <code>tel:</code> URIs) are left intact and flagged (<code>url_numeric_preset_match</code>)
+          instead of breaking numeric URL IDs automatically.
         </li>
         <li>
           <strong>Per-run batch and coverage limits:</strong> Up to 50 issues per run (1-50
