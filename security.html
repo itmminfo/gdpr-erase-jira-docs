@@ -121,7 +121,8 @@
         <code>key IN (...)</code> combined with any active project/retention/Extra JQL scope (falling
         back per-key with the same scope predicates if an approved issue was deleted), response
         manual-review flag lists enforce a hard 500-flag ceiling (preserving priority safety/coverage
-        flags first, paired with a lossless per-issue <code>manualReviewSummary</code> and exact
+        flags first, paired with a lossless per-issue <code>manualReviewSummary</code> embedded in
+        both the response and the SHA-256-checksummed archival Erasure Job Report JSON, plus exact
         <code>omittedManualReviewFlagsCount</code>) to stay well below Forge Bridge's
         5 MB invoke response limit, and issues or items that were modified concurrently, missing a
         version timestamp, not present in the approved preview, locked, deleted, fell out of retention
@@ -181,7 +182,10 @@
         <code>properties</code> is present in a malformed non-array shape, or if
         <code>jsdPublic</code> and <code>sd.public.comment.internal</code> contradict each other,
         the app fails closed: it skips the <code>PUT</code> and emits a
-        <code>jsm_visibility_unknown</code> manual-review flag. On explicitly non-JSM Jira projects,
+        <code>jsm_visibility_unknown</code> manual-review flag. If an issue's project classification
+        changes from JSM/unverified to non-JSM between Dry-Run Preview and Live Execution, all field
+        and comment writes on that issue are aborted fail-closed (<code>changed_since_preview</code>).
+        On explicitly non-JSM Jira projects,
         <code>sd.public.comment</code> is not added.
       </li>
       <li>
@@ -202,7 +206,9 @@
         429/502/503/504, whereas non-idempotent <code>PUT</code> mutations never blindly auto-retry
         HTTP 429, 408, 5xx (500-599), network/transport errors, or local timeouts. On HTTP 429,
         the app stops the batch immediately and marks remaining issues pending (releasing the lease);
-        on ambiguous HTTP 408, 5xx (excluding non-transient 501), network/transport errors, or local
+        on ambiguous HTTP 408, 5xx (excluding non-transient 501), unexpected or mismatched 2xx write
+        responses (Edit Issue requires HTTP 204 or HTTP 200 with matching <code>key</code>; Update
+        Comment requires HTTP 200 with matching <code>id</code>), network/transport errors, or local
         timeouts, the app halts further writes on that issue, keeps its 90-second per-issue lease
         intact while an in-flight Jira write may still be completing, and marks the issue pending so
         a fresh Dry-Run verifies Jira state before any retry. Non-critical count queries
