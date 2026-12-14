@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Security &amp; Technical Overview - GDPR Erase &amp; DSAR for Jira</title>
+  <link rel="icon" type="image/svg+xml" href="./app-icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -70,7 +71,9 @@
         field IDs and source content digests, comment IDs, and comment snapshot versions, source body
         digests, and visibility (<code>approvedPlans</code>),
         scanned counts, truncation/approximate-total metadata, carried non-editable flags (with
-        omitted-flag counts), and a 24-hour expiration. Any field or comment recovered only during
+        omitted-flag counts), and a 24-hour expiration (transparently compressed as <code>v2.z.</code>
+        when plain base64url exceeds 512 KB, with HMAC authenticated strictly before any inflation and
+        a 4 MB decompressed ceiling). Any field or comment recovered only during
         execution re-scan (for example after a transient <code>comments_unavailable</code> error or
         comment truncation during Dry-Run) is skipped and flagged
         (<code>unapproved_item_since_preview</code>). Verified preview tokens are claimed atomically
@@ -84,9 +87,14 @@
         an expired lease is reclaimed safely even while Forge KVS lazy TTL cleanup is pending, and a
         5-second near-expiry release safety margin), re-verifies non-empty
         <code>fields.updated</code> immediately before the first PUT (failing closed if missing or
-        changed), and re-verifies each comment's <code>updated</code> timestamp, source body digest,
-        JSM visibility, and role/group visibility via <code>GET /comment/{id}?expand=properties</code>
-        immediately before each <code>PUT /comment</code> (a narrow race window between GET and PUT
+        changed), re-verifies issue version and approved field digests before any service-managed
+        <code>overrideEditableFlag</code> or per-field HTTP 400 fallback PUT, and re-verifies each
+        comment's matching <code>id</code>, non-empty <code>updated</code> timestamp, valid
+        <code>body</code> matching the approved source digest, JSM visibility, and role/group
+        visibility via <code>GET /comment/{id}?expand=properties</code> immediately before each
+        <code>PUT /comment</code> and any <code>overrideEditableFlag</code> fallback (failing closed
+        with zero PUTs if HTTP 200 omits <code>body</code>, mismatches <code>id</code>, or returns an
+        incomplete snapshot; a narrow race window between GET and PUT
         remains because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing any
         scan parameter invalidates the preview, execution is restricted strictly to
         <code>key IN (...)</code> from the preview (falling back per-key if an approved issue was
@@ -117,12 +125,15 @@
         or numeric URL ID never hides explicit encoded PII), redacts <code>media.attrs.alt</code>,
         link titles, <code>expand</code> / <code>nestedExpand</code> titles, and
         <code>status</code> text, and replaces matching <code>@mention</code> and smart-card URL
-        nodes while preserving ADF schema validity. Matches split across multiple ADF formatting
-        marks or line breaks (<code>cross_node_match</code>), matches inside non-URL smart-card
-        <code>attrs.data</code> (<code>adf_attribute_match</code>), and numeric-only PII presets
-        matching digits inside URLs/smart cards (<code>url_numeric_preset_match</code>) are flagged
-        for manual review and surfaced in DSAR rather than blindly rewriting formatting or breaking
-        numeric URL IDs.
+        nodes while preserving ADF schema validity (checking boundaries across adjacent inline text
+        nodes and percent-decoded URL boundaries so split-node or encoded suffixes such as
+        <code>.au</code> / <code>%2Eau</code> never corrupt another person's email). Matches split
+        across multiple ADF formatting marks or line breaks (<code>cross_node_match</code>), matches
+        inside non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), numeric-only
+        PII presets matching digits inside URLs/smart cards (<code>url_numeric_preset_match</code>),
+        and ambiguous literal <code>+</code> query parameters adjacent to email addresses
+        (<code>url_ambiguous_plus_email</code>) are flagged for manual review and surfaced in DSAR
+        rather than blindly rewriting formatting, breaking numeric URL IDs, or corrupting plus-addressed emails.
       </li>
       <li>
         <strong>Fail-closed JSM internal-note preservation:</strong> Comments are fetched with
@@ -146,25 +157,27 @@
         updates (<code>PUT /rest/api/3/issue/{key}?notifyUsers=false&amp;overrideEditableFlag=true</code>)
         and comment updates
         (<code>PUT /rest/api/3/issue/{key}/comment/{id}?notifyUsers=false&amp;overrideEditableFlag=true</code>)
-        suppress Jira update notifications and automatically fall back without
-        <code>overrideEditableFlag</code> if Jira rejects the query parameter for
-        <code>asUser()</code>.
+        suppress Jira update notifications and fall back without <code>overrideEditableFlag</code> if
+        Jira rejects the query parameter for <code>asUser()</code>, re-verifying live issue/comment
+        freshness, content digests, and visibility before issuing the fallback <code>PUT</code>.
       </li>
       <li>
-        <strong>Resilient updates, 429/5xx retries, Forge 25s time-budget guard &amp; fail-closed write-ahead Job Log:</strong>
+        <strong>Resilient updates, read retries, zero blind PUT retries, Forge 25s time-budget guard &amp; fail-closed write-ahead Job Log:</strong>
         URL custom fields are flagged (<code>url_custom_field</code>) rather than overwritten with
         plain text. Jira API calls use per-request timeouts honoring <code>Retry-After</code>
         (capped at 3.5 seconds per retry to stay within Forge's 25-second synchronous budget): read
         and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP
-        429/502/503/504, whereas non-idempotent <code>PUT</code> mutations retry only HTTP 429
-        (rate-limit rejections before execution) and never blindly auto-retry ambiguous HTTP
-        408/5xx (including 500/502/503/504) responses, network/transport errors, or local timeouts (halting further
-        writes on that issue, keeping its 90-second per-issue lease intact while an in-flight Jira
-        write may still be completing, and marking the issue pending so a fresh Dry-Run verifies
-        Jira state before any retry). Non-critical count queries
+        429/502/503/504, whereas non-idempotent <code>PUT</code> mutations never blindly auto-retry
+        HTTP 429, 408, 5xx (500-599), network/transport errors, or local timeouts. On HTTP 429,
+        the app stops the batch immediately and marks remaining issues pending (releasing the lease);
+        on ambiguous HTTP 408, 5xx (excluding non-transient 501), network/transport errors, or local
+        timeouts, the app halts further writes on that issue, keeps its 90-second per-issue lease
+        intact while an in-flight Jira write may still be completing, and marks the issue pending so
+        a fresh Dry-Run verifies Jira state before any retry. Non-critical count queries
         (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on error or
         timeout instead of aborting scans. If a multi-field <code>PUT /issue</code> returns HTTP 400,
-        the app retries field-by-field; transient 429/5xx write errors mark the issue pending
+        the app retries field-by-field after re-verifying live issue version and field digests;
+        transient 429/408/5xx write errors mark the issue pending
         (<code>completed: false</code>), while permanent write errors record
         <code>status: "completed_with_errors"</code> (or <code>"failed"</code> when 0 issues were
         modified) and list <code>failedIssueKeys</code>. Both read scans (7.5s buffer) and live
@@ -234,8 +247,10 @@
         <li>
           <strong>ADF cross-node formatting, non-text attributes &amp; DSAR discovery limits:</strong>
           Phrases split across ADF formatting marks or hard breaks (<code>cross_node_match</code>),
-          non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), and numeric
-          PII detectors inside URLs (<code>url_numeric_preset_match</code>) are surfaced as manual
+          non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), numeric
+          PII detectors inside URLs (<code>url_numeric_preset_match</code>), and ambiguous literal
+          <code>+</code> query parameters adjacent to email addresses
+          (<code>url_ambiguous_plus_email</code>) are surfaced as manual
           review flags and DSAR entries rather than auto-rewritten. DSAR email-to-Account-ID lookup
           queries up to 3 email identifiers per run and accepts only exact case-insensitive
           <code>emailAddress</code> matches (never prefix matches or hidden-email single results),

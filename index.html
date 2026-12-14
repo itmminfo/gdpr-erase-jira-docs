@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>GDPR Erase &amp; DSAR for Jira - Documentation</title>
   <meta name="description" content="Atlassian Forge app for Jira Cloud administrators to search, export (GDPR Art. 15 support), and redact (GDPR Art. 17 and Art. 5 support) personal data in issue text fields and comments." />
+  <link rel="icon" type="image/svg+xml" href="./app-icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -59,10 +60,11 @@
           internal-note flags (<code>sd.public.comment</code>) and comment visibility restrictions
           (failing closed on JSM, unverified project types, non-boolean internal flags, or
           contradictory visibility signals), passes <code>notifyUsers=false</code> and
-          <code>overrideEditableFlag=true</code> (with automatic 400/403 fallback) on both field and
+          <code>overrideEditableFlag=true</code> (with freshness-checked 400/403 fallback) on both field and
           comment updates, uses timestamp-checked per-issue concurrency leases, verifies issue
-          <code>fields.updated</code> and per-comment <code>updated</code>/visibility right before
-          writing (never blindly auto-retrying HTTP 502/503/504 on <code>PUT</code> writes), and
+          <code>fields.updated</code> and per-comment <code>id</code>/<code>updated</code>/<code>body</code>
+          digest/visibility right before writing (never blindly auto-retrying HTTP 429, 408, 5xx,
+          transport errors, or timeouts on <code>PUT</code> writes), and
           requires typing <code>ERASE</code> before writing changes.
         </p>
       </div>
