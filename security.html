@@ -158,9 +158,10 @@
         and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP
         429/502/503/504, whereas non-idempotent <code>PUT</code> mutations retry only HTTP 429
         (rate-limit rejections before execution) and never blindly auto-retry ambiguous HTTP
-        502/503/504 responses or local timeouts (halting further writes on that issue, keeping its
-        90-second per-issue lease intact while an in-flight Jira write may still be completing, and
-        marking the issue pending so a fresh Dry-Run verifies Jira state before any retry). Non-critical count queries
+        500/502/503/504 responses, network/transport errors, or local timeouts (halting further
+        writes on that issue, keeping its 90-second per-issue lease intact while an in-flight Jira
+        write may still be completing, and marking the issue pending so a fresh Dry-Run verifies
+        Jira state before any retry). Non-critical count queries
         (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on error or
         timeout instead of aborting scans. If a multi-field <code>PUT /issue</code> returns HTTP 400,
         the app retries field-by-field; transient 429/5xx write errors mark the issue pending
@@ -239,7 +240,9 @@
           queries up to 3 email identifiers per run and accepts only exact case-insensitive
           <code>emailAddress</code> matches (never prefix matches or hidden-email single results),
           and structured user-profile email matching in issue scanning uses strict exact normalized
-          email equality so <code>jan@example.com</code> never matches <code>jan@example.com.au</code>.
+          email equality for email search terms (so <code>jan@example.com</code> never matches
+          <code>jan@example.com.au</code>) while still evaluating non-email terms (such as surnames)
+          against <code>emailAddress</code>.
           DSAR exports are excerpt-based discovery indexes (carrying a CSV
           <code>WARNING_PRIVACY_REVIEW</code> row) and set <code>complete: false</code> with
           <code>DISCOVERY_SCOPE_LIMITED</code> whenever structural Jira JQL boundaries apply (while
