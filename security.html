@@ -181,11 +181,17 @@
         <code>null</code> or string <code>"true"</code> / <code>"false"</code>), if
         <code>properties</code> is present in a malformed non-array shape, or if
         <code>jsdPublic</code> and <code>sd.public.comment.internal</code> contradict each other,
-        the app fails closed: it skips the <code>PUT</code> and emits a
+        the app fails closed before writing: it skips the <code>PUT</code> and emits a
         <code>jsm_visibility_unknown</code> manual-review flag. If an issue's project classification
         changes from JSM/unverified to non-JSM between Dry-Run Preview and Live Execution, all field
         and comment writes on that issue are aborted fail-closed (<code>changed_since_preview</code>).
-        On explicitly non-JSM Jira projects,
+        After sending <code>PUT /comment</code>, if Jira's HTTP 200 response (or a confirmatory
+        <code>GET</code> after ADF normalization) reports contradictory <code>jsdPublic</code>,
+        <code>sd.public.comment.internal</code> (across all property entries), or role/group
+        <code>visibility</code>, the app treats the write as ambiguous
+        (<code>COMMENT_VISIBILITY_MISMATCH</code>), keeps the 90-second lease pinned, marks the issue
+        pending, and emits a top-priority <code>jsm_visibility_mismatch</code> flag requiring
+        immediate Jira Administrator visibility verification. On explicitly non-JSM Jira projects,
         <code>sd.public.comment</code> is not added.
       </li>
       <li>
@@ -208,7 +214,8 @@
         the app stops the batch immediately and marks remaining issues pending (releasing the lease);
         on ambiguous HTTP 408, 5xx (excluding non-transient 501), unexpected or mismatched 2xx write
         responses (Edit Issue requires HTTP 204 or HTTP 200 with matching <code>key</code>; Update
-        Comment requires HTTP 200 with matching <code>id</code>), network/transport errors, or local
+        Comment requires HTTP 200 with matching <code>id</code>, consistent visibility, and non-original
+        valid body with confirmatory <code>GET</code> if ADF is normalized), network/transport errors, or local
         timeouts, the app halts further writes on that issue, keeps its 90-second per-issue lease
         intact while an in-flight Jira write may still be completing, and marks the issue pending so
         a fresh Dry-Run verifies Jira state before any retry. Non-critical count queries

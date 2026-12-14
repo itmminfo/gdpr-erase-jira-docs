@@ -51,25 +51,33 @@
 
     <h3>Does redacting a JSM internal note make it visible to customers?</h3>
     <p>
-      No. Comments are fetched with <code>expand=properties</code>. In Jira Service Management projects
+      The app is designed to preserve JSM internal-note privacy both before and after each comment write.
+      Comments are fetched with <code>expand=properties</code>. In Jira Service Management projects
       (<code>projectTypeKey === 'service_desk'</code>) or whenever a project's type cannot be confirmed,
       the app verifies each comment's <code>jsdPublic</code> flag (or <code>sd.public.comment</code>
       property) and sends <code>sd.public.comment = { internal: !jsdPublic }</code> along with any
       existing role or group <code>visibility</code> restriction and <code>notifyUsers=false</code>.
-      If a comment's visibility state cannot be confirmed in a JSM or unverified project type, the app
-      fails closed: it skips updating that comment and adds a <code>jsm_visibility_unknown</code>
-      manual-review flag.
+      <strong>Pre-write refusal:</strong> if a comment's visibility state cannot be confirmed before
+      writing, the app fails closed with zero <code>PUT</code> requests and emits
+      <code>jsm_visibility_unknown</code>. <strong>Post-write response check:</strong> if Jira returns
+      HTTP 200 after <code>PUT /comment</code> with contradictory <code>jsdPublic</code>,
+      <code>sd.public.comment.internal</code>, or role/group <code>visibility</code>, the app treats
+      the write as ambiguous (error code <code>COMMENT_VISIBILITY_MISMATCH</code>), keeps the 90-second
+      issue lease pinned, marks the issue pending, and raises a top-priority
+      <code>jsm_visibility_mismatch</code> alert instructing the Jira Administrator to immediately
+      inspect and restore comment visibility in Jira / JSM.
     </p>
 
     <h3>What do the Manual Review Flags mean?</h3>
     <ul>
       <li><code>changelog_created_by_redaction</code>: Updating an issue field leaves its previous value in immutable Jira issue History. Clone or delete the issue manually if strict GDPR history erasure is required.</li>
       <li><code>changelog_immutable</code>: Existing Jira issue History already contains matching text and cannot be edited via Jira Cloud API.</li>
-      <li><code>summary_truncated</code>: A redacted Summary exceeded Jira's 255-character limit and was truncated with <code>...</code> to fit.</li>
+      <li><code>summary_truncated</code>: A redacted Summary would have exceeded Jira's 255-character limit with the configured replacement token. Rather than deleting unrelated Summary text or splitting Unicode characters, the app substitutes a safe compact replacement token (such as <code>[X]</code>) that preserves all unrelated text within 255 characters (reflected directly in Dry-Run Preview), or skips the automatic Summary write for manual review if even a compact replacement cannot fit.</li>
       <li><code>attachment_filename</code> / <code>attachments_present</code>: Binary files (PDFs, images, documents) cannot be redacted in place. Inspect and remove them manually if needed.</li>
       <li><code>url_custom_field</code>: A URL custom field matched target data and cannot be overwritten with plain placeholder text; clear or edit it manually.</li>
       <li><code>user_account_field</code>: The issue Reporter, Assignee, Creator, or Watcher matches the target user. Remove watchers manually or use Atlassian Admin account anonymization or deletion for user account records.</li>
-      <li><code>jsm_visibility_unknown</code>: A comment in a JSM or unverified-type project had an unverified, non-boolean (e.g. <code>null</code> or string <code>"true"</code> / <code>"false"</code>), malformed non-array <code>properties</code>, or contradictory internal/public flag (<code>jsdPublic</code> vs <code>sd.public.comment</code>) and was skipped to prevent accidental exposure to portal customers.</li>
+      <li><code>jsm_visibility_unknown</code>: Pre-write refusal - a comment in a JSM or unverified-type project had an unverified, non-boolean (e.g. <code>null</code> or string <code>"true"</code> / <code>"false"</code>), malformed non-array <code>properties</code>, or contradictory internal/public flag (<code>jsdPublic</code> vs <code>sd.public.comment</code>) and was skipped before sending any <code>PUT</code> to prevent accidental exposure to portal customers.</li>
+      <li><code>jsm_visibility_mismatch</code>: Urgent post-write alert - after sending <code>PUT /comment</code>, Jira's HTTP 200 response (or confirmatory <code>GET</code>) reported contradictory JSM internal/public status or role/group <code>visibility</code> (<code>COMMENT_VISIBILITY_MISMATCH</code>). The app keeps the 90-second lease pinned and marks the issue pending; immediately inspect the comment in Jira / JSM and verify portal visibility.</li>
       <li><code>changed_since_preview</code>: An issue or comment was edited concurrently in Jira between Dry-Run Preview and execution (or before a service-managed fallback write), returned an incomplete or mismatched freshness snapshot (missing <code>id</code>, <code>updated</code>, or <code>body</code>), or changed comment visibility, so it was skipped to protect newer edits.</li>
       <li><code>unapproved_item_since_preview</code>: A field or comment discovered during execution re-scan (for example after a transient <code>comments_unavailable</code> error or comment truncation during Dry-Run) was not part of the approved Dry-Run Preview and was skipped; re-run Dry-Run Preview to review and redact it.</li>
       <li><code>concurrent_execution_locked</code>: Another concurrent redaction run held a temporary per-issue lock on this ticket, so it was skipped to prevent lost updates.</li>
