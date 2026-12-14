@@ -68,14 +68,15 @@
       <li><code>attachment_filename</code> / <code>attachments_present</code>: Binary files (PDFs, images, documents) cannot be redacted in place. Inspect and remove them manually if needed.</li>
       <li><code>url_custom_field</code>: A URL custom field matched target data and cannot be overwritten with plain placeholder text; clear or edit it manually.</li>
       <li><code>user_account_field</code>: The issue Reporter, Assignee, Creator, or Watcher matches the target user. Remove watchers manually or use Atlassian Admin account anonymization or deletion for user account records.</li>
-      <li><code>jsm_visibility_unknown</code>: A comment in a JSM or unverified-type project had an unverified internal/public flag and was skipped to prevent accidental exposure to portal customers.</li>
-      <li><code>changed_since_preview</code>: An issue was edited concurrently in Jira between Dry-Run Preview and execution (or immediately before PUT), so it was skipped to protect newer edits.</li>
+      <li><code>jsm_visibility_unknown</code>: A comment in a JSM or unverified-type project had an unverified or contradictory internal/public flag (<code>jsdPublic</code> vs <code>sd.public.comment</code>) and was skipped to prevent accidental exposure to portal customers.</li>
+      <li><code>changed_since_preview</code>: An issue was edited concurrently in Jira between Dry-Run Preview and execution (or had a missing/empty <code>fields.updated</code> timestamp), so it was skipped to protect newer edits.</li>
       <li><code>concurrent_execution_locked</code>: Another concurrent redaction run held a temporary per-issue lock on this ticket, so it was skipped to prevent lost updates.</li>
       <li><code>missing_since_preview</code>: An approved issue from Dry-Run Preview was deleted or no longer accessible when live execution ran, so it was skipped.</li>
       <li><code>no_longer_matches_since_preview</code>: An approved issue no longer contained editable matches during live execution and was skipped.</li>
       <li><code>cross_node_match</code> / <code>adf_attribute_match</code> / <code>url_numeric_preset_match</code>: A match spanned multiple ADF formatting marks/line breaks, lived inside non-URL smart-card <code>attrs.data</code>, or matched a numeric PII detector inside a URL/smart card (preserved instead of breaking numeric URL IDs). Review and edit manually.</li>
       <li><code>manual_review_flags_truncated</code>: More than 200 unique non-editable manual-review flags occurred in one preview batch; the exact omitted count is recorded in the Erasure Job Report.</li>
-      <li><code>comments_truncated</code> / <code>comments_unavailable</code> / <code>changelog_truncated</code> / <code>changelog_unavailable</code> / <code>watchers_unavailable</code> / <code>watchers_partial</code>: Coverage signals shown whenever an issue exceeds 200 comments, exceeds 100 changelog entries, returns an HTTP error, or Jira hides the watcher list under HTTP 200 (missing View Voters and Watchers permission). Any coverage signal marks DSAR <code>complete: false</code>.</li>
+      <li><code>custom_fields_cap_reached</code>: More than 25 editable text custom fields or 15 URL custom fields existed on the Jira site; skipped field counts and IDs are recorded in the Erasure Job Report and Job Log so admins can inspect them manually.</li>
+      <li><code>comments_truncated</code> / <code>comments_unavailable</code> / <code>changelog_truncated</code> / <code>changelog_unavailable</code> / <code>watchers_unavailable</code> / <code>watchers_partial</code>: Coverage signals shown whenever an issue exceeds 200 comments, exceeds 100 changelog entries, returns an HTTP error, or Jira hides the watcher list under HTTP 200 (missing View Voters and Watchers permission). Any coverage signal marks DSAR <code>batchComplete: false</code> and <code>complete: false</code>.</li>
     </ul>
 
     <h3>What are the per-run limits, and how do I handle more than one batch?</h3>
@@ -84,22 +85,24 @@
     </p>
     <ul>
       <li><strong>Issues per run:</strong> 1-50 configurable in Art. 17 redaction (default 10 recommended for writes), 1-50 in Art. 15 DSAR export (default 25), and 1-50 in Art. 5 aged-issues scan (default 40).</li>
-      <li><strong>Fields and history per issue:</strong> standard fields (Summary, Description, Environment), up to 25 editable text custom fields (prioritizing <code>textarea</code> and <code>textfield</code>, reporting any skipped fields), up to 15 URL custom fields (reporting any skipped URL fields), up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
-      <li><strong>Search terms &amp; sorting:</strong> up to 20 literal terms per run (entered one per line, minimum 3 characters each, whole-word matching enabled by default; all 20 literal terms are applied to Jira's JQL <code>text ~</code> prefilter). Any custom <code>ORDER BY</code> in Extra JQL is restricted to stable immutable fields (<code>created</code>, <code>resolved</code>, <code>key</code>, <code>id</code>) with a deterministic <code>key</code> tiebreaker so pagination never skips edited tickets.</li>
+      <li><strong>Fields and history per issue:</strong> standard fields (Summary, Description, Environment), up to 25 editable text custom fields (prioritizing project-scoped fields when Project keys are set, then <code>textarea</code> and <code>textfield</code>, reporting skipped counts, names, and IDs), up to 15 URL custom fields (reporting any skipped URL fields), up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
+      <li><strong>Search terms &amp; sorting:</strong> up to 20 literal terms per run (entered one per line, minimum 3 characters each; whole-word matching applies to local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's full-text tokenization). Any custom <code>ORDER BY</code> in Extra JQL is restricted to stable immutable fields (<code>created</code>, <code>resolved</code>, <code>key</code>, <code>id</code>) with a deterministic <code>key</code> tiebreaker so pagination never skips edited tickets.</li>
     </ul>
     <p>
-      When a scan reports truncation in Tab 1, Tab 2, or Tab 3, click <strong>Scan Next Batch</strong>
-      (using Jira's stable <code>nextPageToken</code> over immutable <code>created DESC, key DESC</code>
-      or <code>resolved ASC, key ASC</code> ordering), or narrow your scope using Project keys or the
-      <strong>Extra JQL filter</strong> field (for example:
+      When a scan reports truncation or reaches Forge's 25-second budget in Tab 1, Tab 2, or Tab 3,
+      first complete any remaining pending/unscanned issues from the current page; the app preserves
+      the outer page cursor (<code>continuationPageToken</code>) so you can then click
+      <strong>Scan Next Batch</strong> (or <strong>Preview Next Batch</strong>) over immutable
+      <code>created DESC, key DESC</code> or <code>resolved ASC, key ASC</code> ordering, or narrow
+      your scope using Project keys or the <strong>Extra JQL filter</strong> field (for example:
       <code>created &gt;= "2025-01-01" AND created &lt; "2025-07-01"</code>).
     </p>
 
     <h3>Which built-in PII detectors are included?</h3>
     <ul>
       <li>Email addresses (Unicode-aware local parts)</li>
-      <li>Phone numbers (compact E.164 such as <code>+48600123456</code>, <code>00</code>-prefixed international, formatted international, parenthesized area codes, separated EU/US local formats such as <code>600 123 456</code>, <code>22 123 45 67</code>, <code>06 12 34 56 78</code>, <code>555-123-4567</code>, and phone-cue-labeled 9-digit local numbers such as <code>Tel: 600123456</code>; rejects ISO/EU dates, IPv4 addresses, dotted version strings, invoice/reference IDs like <code>INV-2025-001-0042</code>, labeled non-phone IDs like <code>REGON 123 456 785</code>, and bare unlabeled 9-digit numbers to avoid false positives on order/reference numbers)</li>
-      <li>IBAN bank account numbers (89 ISO 13616 registry country lengths and ISO 7064 MOD-97 checksum validation, including recovery when followed by short words)</li>
+      <li>Phone numbers (compact E.164 such as <code>+48600123456</code>, <code>00</code>-prefixed international, formatted international, parenthesized area codes, separated EU/US local formats such as <code>600 123 456</code>, <code>22 123 45 67</code>, <code>06 12 34 56 78</code>, <code>555-123-4567</code>, and phone-cue-labeled numbers such as <code>Tel: 600123456</code>, <code>Contact number 600 123 456</code>, or <code>call back number 555-123-4567</code>; rejects ISO/EU dates, IPv4 addresses, dotted version strings, invoice/reference IDs like <code>INV-2025-001-0042</code>, labeled non-phone IDs like <code>REGON 123 456 785</code>, and bare unlabeled 9-digit numbers to avoid false positives on order/reference numbers)</li>
+      <li>IBAN bank account numbers (89 ISO 13616 registry country lengths and ISO 7064 MOD-97 checksum validation, supporting compact, 4-char grouped, and non-4-char printed SWIFT formats such as Burundi <code>BI42 10000 10001 00003320451 81</code>, plus recovery when followed by short words)</li>
       <li>Polish PESEL (11 digits with checksum and calendar date validation)</li>
       <li>Polish NIP / PL VAT (10 digits with checksum validation)</li>
       <li>US Social Security Number (<code>XXX-XX-XXXX</code>)</li>

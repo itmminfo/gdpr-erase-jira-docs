@@ -25,7 +25,7 @@
 
   <main class="main">
     <h1>Terms of Service (EULA)</h1>
-    <p class="meta">Effective date: December 13, 2026</p>
+    <p class="meta">Effective date: December 14, 2026</p>
 
     <p>
       These Terms of Service (End-User License Agreement, "Terms") govern your organization's use of
@@ -60,18 +60,22 @@
       <li>
         <strong>Dry-Run verification and backups:</strong> Live redaction permanently overwrites matched
         text in Jira issue fields and comments. Customer is solely responsible for reviewing Dry-Run
-        previews (including comment previews and manual-review flags), narrowing project or JQL scope,
-        avoiding entering personal data into the optional <code>Case Reference</code> field (up to 40
-        alphanumeric/reference characters), and maintaining backups before typing <code>ERASE</code>.
+        previews (including comment previews, skipped custom-field warnings, and manual-review flags),
+        narrowing project or JQL scope, entering only non-personal ticket/case identifiers into the
+        optional <code>Case Reference</code> field (up to 40 alphanumeric/reference characters;
+        input checks are a best-effort guardrail only), and maintaining backups before typing
+        <code>ERASE</code>.
       </li>
       <li>
         <strong>Compliance responsibility:</strong> The App is a technical administration utility and does
-        not provide legal advice or guarantee GDPR, CCPA, or other regulatory compliance. Customer remains
-        the Data Controller responsible for legal bases, retention rules, reviewing DSAR excerpts before
-        release (to exclude JSM internal notes or third-party personal data), handling immutable Jira
-        changelog entries (including history created by field updates), reviewing or removing binary
-        attachments and URL custom fields, archiving exported job reports, and completing native
-        Atlassian account deletion where required.
+        not provide legal advice or guarantee GDPR, CCPA, or other regulatory compliance. DSAR exports
+        provide a discovery index with context excerpts rather than a complete verbatim Art. 15(3)
+        data copy. Customer remains the Data Controller responsible for legal bases, retention rules,
+        inspecting source tickets and reviewing DSAR excerpts before release (to exclude JSM internal
+        notes or third-party personal data), handling immutable Jira changelog entries (including
+        history created by field updates), reviewing or removing binary attachments and URL custom
+        fields, archiving exported job reports, and completing native Atlassian account deletion
+        where required.
       </li>
     </ul>
 
@@ -98,7 +102,28 @@
       mandatory applicable law.
     </p>
 
-    <h2>6. Governing Law, Jurisdiction &amp; Contact</h2>
+    <h2>6. Intellectual Property, Termination &amp; Changes to Terms</h2>
+    <ul>
+      <li>
+        <strong>Intellectual property:</strong> Vendor retains all right, title, and interest in and
+        to the App, its source code, documentation, and trademarks. Except for the limited license
+        granted in Section 2, no rights are transferred to Customer.
+      </li>
+      <li>
+        <strong>Termination:</strong> Customer may terminate these Terms at any time by cancelling
+        its Atlassian Marketplace subscription and uninstalling the App from its Jira Cloud site.
+        Vendor may suspend or terminate Customer's license in the event of material breach of these
+        Terms or expiration/termination of the Marketplace entitlement. Sections 3, 5, 6, and 7
+        survive termination.
+      </li>
+      <li>
+        <strong>Changes to Terms:</strong> Vendor may update these Terms from time to time by
+        publishing a revised version on this page with an updated effective date. Continued use of
+        the App after the effective date constitutes acceptance of the updated Terms.
+      </li>
+    </ul>
+
+    <h2>7. Governing Law, Jurisdiction &amp; Contact</h2>
     <p>
       These Terms are governed by the laws of Poland. Any disputes arising out of or relating to these
       Terms between business parties shall be submitted to the competent common court in Kraków, Poland.

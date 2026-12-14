@@ -51,30 +51,34 @@
           field or comment) bound via an HMAC-SHA256 preview token and single-use replay lock to the
           approved issue keys, pinned custom field IDs, operator account, and scan snapshot before
           changing Jira. Updates plain text and Atlassian Document Format (ADF) nodes (including
-          <code>Environment</code>, <code>media.alt</code>, and link marks on text and media),
-          removes matching <code>mailto:</code> links and <code>@mentions</code>, preserves Jira
-          Service Management internal-note flags (<code>sd.public.comment</code>) and comment
-          visibility restrictions (failing closed on JSM or unverified project types), passes
-          <code>notifyUsers=false</code> on both field and comment updates (with
-          <code>overrideEditableFlag=true</code> for locked workflow states), uses per-issue
-          concurrency leases, and requires typing <code>ERASE</code> before writing changes.
+          <code>Environment</code>, <code>media.alt</code>, link marks on text and media, and
+          visible percent/<code>+</code>-encoded PII URLs), removes matching <code>mailto:</code>
+          links and <code>@mentions</code>, preserves Jira Service Management internal-note flags
+          (<code>sd.public.comment</code>) and comment visibility restrictions (failing closed on
+          JSM, unverified project types, or contradictory visibility signals), passes
+          <code>notifyUsers=false</code> and <code>overrideEditableFlag=true</code> (with automatic
+          400/403 fallback) on both field and comment updates, uses timestamp-checked per-issue
+          concurrency leases, enforces fail-closed version checks (<code>fields.updated</code>), and
+          requires typing <code>ERASE</code> before writing changes.
         </p>
       </div>
       <div class="card">
-        <h3>2. DSAR Search &amp; CSV/JSON Export (Art. 15 support)</h3>
+        <h3>2. DSAR Discovery Index &amp; CSV/JSON Export (Art. 15 support)</h3>
         <p>
-          Read-only mention search across summaries, descriptions, environments, comments (including
-          comment authors), editable text custom fields, URL custom fields, attachment filenames,
-          Reporter / Assignee / Creator / Watcher user fields, and immutable changelog history
-          (including changelog authors). Supply an Atlassian <code>Account ID</code> (or an email
-          address, which the app resolves via Jira user search when permitted) to discover role-only
-          tickets; term-only searches without an Account ID rely on Jira's full-text index
-          (<code>text ~</code>) and emit an explicit <code>text-index-only</code> scope notice.
-          Supports Extra JQL filters (with stable <code>ORDER BY</code> validation), Next Batch and
-          pending-issue resume pagination, strict completeness reporting (<code>complete</code>,
+          Read-only discovery index (returning matched locations with short context excerpts, not a
+          complete verbatim Art. 15(3) data copy) across summaries, descriptions, environments,
+          comments (including comment authors), editable text custom fields, URL custom fields,
+          attachment filenames, Reporter / Assignee / Creator / Watcher user fields, and immutable
+          changelog history (including changelog authors). Supply an Atlassian <code>Account ID</code>
+          (or an email address, which the app resolves only on an exact case-insensitive email match
+          via Jira user search) to include role-based JQL discovery; term-only searches without an
+          Account ID rely on Jira's full-text index (<code>text ~</code>). Supports Extra JQL
+          narrowing filters (with stable <code>ORDER BY</code> validation), Next Batch and
+          pending-issue resume pagination (preserving the outer page cursor across resumes), honest
+          completeness reporting (<code>complete</code>, <code>batchComplete</code>,
           <code>WARNING_COVERAGE_GAP</code>, <code>WARNING_PARTIAL_RESULT</code>,
-          <code>WARNING_DISCOVERY_SCOPE</code>), formula-safe CSV, and structured JSON for local
-          copy by the administrator.
+          <code>WARNING_DISCOVERY_SCOPE</code>, <code>WARNING_PRIVACY_REVIEW</code>), formula-safe
+          CSV, and structured JSON for local copy by the administrator.
         </p>
       </div>
       <div class="card">
@@ -91,12 +95,15 @@
       <div class="card">
         <h3>4. Job Log &amp; Erasure Report</h3>
         <p>
-          Produces a JSON and CSV job report with a SHA-256 checksum (and allowlist-sanitized
-          <code>scopeJql</code> free of raw search terms and user IDs) after each live redaction
-          run, keeping session reports available across consecutive batches. Persists a write-ahead
-          <code>in_progress</code> record and up to 100 recent job summaries in Atlassian Forge
-          Storage (per-job keys <code>gdpr:job:*</code>: job UUID, UTC timestamp, status, mode,
-          optional validated case reference, operator <code>accountId</code>, modified/pending/skipped
+          Produces a JSON and CSV job report with a SHA-256 checksum, allowlist-sanitized
+          <code>scopeJql</code> (free of raw search terms and user IDs), structured error codes (no
+          raw Jira error prose), and skipped custom-field IDs after each live redaction run, keeping
+          up to 20 session reports available across consecutive batches. Persists a fail-closed
+          write-ahead <code>in_progress</code> record before the first Jira mutation (aborting with
+          0 Jira writes if storage is unavailable) and up to 100 recent job summaries in Atlassian
+          Forge Storage (per-job keys <code>gdpr:job:*</code>: job UUID, UTC timestamp, status
+          including <code>completed_with_errors</code> and <code>skipped</code>, mode, optional
+          case reference, operator <code>accountId</code>, modified/pending/skipped/skipped-field
           counts, error count, completion/truncation flags, and full SHA-256 checksum). The Job Log
           includes full CSV export and remains readable to Jira Administrators even if a license
           expires, while the app remains installed.
@@ -137,14 +144,20 @@
           security levels, and comments visible to the executing administrator. Worklogs are not scanned.
         </li>
         <li>
-          <strong>Discovery scope for term-only searches:</strong> When searching by literal names
-          or phrases without an Atlassian <code>Account ID</code> (and when email-to-accountId lookup
-          cannot resolve a user), Jira JQL discovery relies on Jira's full-text index
-          (<code>text ~</code>). Issues where the subject appears solely as Reporter, Assignee,
-          Creator, Watcher, in an attachment filename, or in immutable changelog history are not
-          returned by <code>text ~</code> unless you also provide an Account ID or narrow the scope
-          with Extra JQL. DSAR exports explicitly flag this with
-          <code>discoveryScope: "text-index-only"</code> and a CSV
+          <strong>DSAR discovery scope &amp; excerpt-index boundaries:</strong> DSAR export produces
+          a discovery index with short context excerpts (not a complete verbatim Art. 15(3) copy)
+          and includes a CSV <code>WARNING_PRIVACY_REVIEW</code> row reminding admins to inspect
+          source tickets for JSM internal notes or third-party personal data before release. When
+          searching by literal names or phrases without an Atlassian <code>Account ID</code> (or
+          when exact-email user lookup does not resolve a user), Jira JQL discovery relies on Jira's
+          full-text index (<code>text ~</code>). Even with an Account ID, Jira JQL discovery queries
+          Reporter, Assignee, Creator, Watcher, and <code>@mentions</code>, and does not query
+          Request participants, user-picker custom fields, comment-author-only tickets, historical
+          changelog-only roles, binary attachment contents, or worklogs (Extra JQL narrows scope
+          via <code>AND</code> rather than broadening discovery). Because of these structural Jira
+          boundaries, DSAR exports emit <code>DISCOVERY_SCOPE_LIMITED</code> in
+          <code>coverageGaps</code>, set <code>complete: false</code> (while exposing
+          <code>batchComplete</code> for batch-level execution health), and include a CSV
           <code>WARNING_DISCOVERY_SCOPE</code> row.
         </li>
         <li>
@@ -161,14 +174,17 @@
           <strong>Per-run batch and coverage limits:</strong> Up to 50 issues per run (1-50
           configurable in redaction with default 10 recommended to stay within Forge's 25-second
           synchronous limit, 1-50 in DSAR export with default 25, and 1-50 in aged-issues scan with
-          default 40), up to 25 editable text custom fields (prioritizing <code>textarea</code> and
-          <code>textfield</code>, reporting any skipped fields), up to 15 URL custom fields
-          (reporting <code>urlCustomFieldsSkipped</code>), up to 200 comments per issue
-          (flagging <code>comments_truncated</code> / <code>comments_unavailable</code>), up to 100
-          changelog entries per issue, watcher lists subject to Jira "View Voters and Watchers"
-          permission (flagging <code>watchers_partial</code> or <code>watchers_unavailable</code>),
-          and up to 20 literal search terms (one per line, minimum 3 characters each, whole-word
-          matching enabled by default). Any known coverage gap sets DSAR
+          default 40), up to 25 editable text custom fields (prioritizing project-scoped fields for
+          selected Project keys, then <code>textarea</code> and <code>textfield</code>, reporting
+          skipped counts, names, and IDs in the preview, report, Job Log, and post-execution warning
+          banner), up to 15 URL custom fields (reporting <code>urlCustomFieldsSkipped</code>), up to
+          200 comments per issue (flagging <code>comments_truncated</code> /
+          <code>comments_unavailable</code>), up to 100 changelog entries per issue, watcher lists
+          subject to Jira "View Voters and Watchers" permission (flagging
+          <code>watchers_partial</code> or <code>watchers_unavailable</code>), and up to 20 literal
+          search terms (one per line, minimum 3 characters each; whole-word matching applies to
+          local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's full-text
+          tokenization). Any known coverage or discovery-scope limitation sets DSAR
           <code>complete: false</code>.
         </li>
       </ul>

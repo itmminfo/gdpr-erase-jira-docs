@@ -25,7 +25,7 @@
 
   <main class="main">
     <h1>Privacy Policy</h1>
-    <p class="meta">Effective date: December 13, 2026</p>
+    <p class="meta">Effective date: December 14, 2026</p>
 
     <div class="callout">
       <p>
@@ -107,23 +107,27 @@
       <li>
         The app source code contains no <code>console.*</code> logging of Jira issue text, comments,
         or search terms. Platform runtime logs produced by Atlassian Forge are governed by Atlassian's
-        Forge logging controls; customers decide whether to share runtime logs with the vendor.
+        Forge logging controls and the Customer's Atlassian Cloud site log-sharing configuration.
       </li>
     </ul>
 
     <h2>4. Data Accessed vs. Data Stored by the App</h2>
     <p>
-      <strong>Note on Atlassian Marketplace "App stores personal data" and "Log End-User Data" declarations:</strong> In
-      Atlassian's Marketplace listing questionnaire, "App stores personal data: No" and "Log
-      End-User Data: No" reflect that the app does not log end-user data (zero <code>console.*</code>
-      logging) and does not store Jira issue content, comments, attachments, search terms, or
-      end-user profile fields (names, emails, phones) in app storage. The only user identifier
-      stored in the Customer's Forge Storage Job Log is the executing Jira administrator's opaque
-      Atlassian <code>accountId</code> (which is considered personal data under GDPR Art. 4(1) when
-      linked to a natural person), alongside an optional case reference code validated to require an
-      alphanumeric ticket/case identifier (letters and digits, 1-40 chars) and rejecting person-name
-      patterns, emails, phones, IBANs, PESEL, NIP, SSN, and payment card numbers. Administrators
-      remain responsible for not entering personal data into the optional case reference field.
+      <strong>Note on Atlassian Marketplace privacy declarations &amp; Forge Storage contents:</strong> The
+      app contains zero <code>console.*</code> logging ("Log End-User Data: No") and never persists
+      Jira issue content, comments, attachments, search terms, or end-user profile details (names,
+      emails, phones) in app storage. Inside the Customer's Atlassian Forge Storage (which ITMM
+      cannot access), the Job Log stores the executing Jira administrator's opaque Atlassian
+      <code>accountId</code> reference (which may constitute personal data under GDPR Art. 4(1)
+      when linked to a natural person inside the Customer's Jira site) alongside an optional
+      <code>caseReference</code> code. A best-effort input guardrail requires <code>caseReference</code>
+      to be 1-40 alphanumeric/reference characters containing both letters and digits and blocks
+      spaces, <code>First.Last</code> patterns, phone-prefixed cues, IBAN, PESEL, NIP, SSN, and
+      Luhn card numbers; because best-effort validation cannot recognize arbitrary single-word
+      surnames or unlabeled numbers, Jira Administrators remain solely responsible for entering only
+      non-personal ticket/case identifiers (e.g. <code>DPO-2026-041</code>). Separately, ITMM acts
+      as Data Controller only for Atlassian Marketplace contact/billing metadata and support emails
+      described in Section 2, not for Customer Jira site data.
     </p>
     <table>
       <thead>
@@ -141,25 +145,26 @@
         </tr>
         <tr>
           <td>Subject search terms (names, emails, phones, IDs, target <code>accountId</code>)</td>
-          <td>Used in memory during the scan. In the browser-session Erasure Job Report JSON, <code>scopeJql</code> is scrubbed using an allowlist of safe structural fields (<code>project</code>, <code>key</code>, <code>status</code>, <code>created</code>, <code>resolved</code>, etc.) so all literal search phrases, custom/JSM field values, quoted field filters, nested <code>IN</code> / <code>WAS IN</code> lists, and quoted/unquoted user account IDs are replaced with <code>[REDACTED-SEARCH-TERM]</code> / <code>[REDACTED-ACCOUNT-ID]</code>.</td>
+          <td>Used in memory during the scan. In the browser-session Erasure Job Report JSON, <code>scopeJql</code> is scrubbed using an allowlist of safe structural fields (<code>project</code>, <code>key</code>, <code>status</code>, <code>created</code>, <code>resolved</code>, etc.) so literal search phrases, custom/JSM/Unicode field values, entity properties, compact <code>&amp;&amp;</code>/<code>||</code> clauses, non-date function arguments, nested <code>IN</code> / <code>WAS IN</code> lists, and user account IDs are replaced with <code>[REDACTED-SEARCH-TERM]</code> / <code>[REDACTED-ACCOUNT-ID]</code>, and archived <code>errors[]</code> records structured error codes only (zero raw Jira error prose).</td>
           <td><strong>Not persisted.</strong> Neither raw search terms nor hashes of search terms are saved in Forge Storage.</td>
         </tr>
         <tr>
-          <td>Job Log (per-job keys <code>gdpr:job:*</code>, plus legacy <code>gdpr:audit-ledger:v1</code> which is automatically deleted once 100 newer per-job entries rotate it out)</td>
-          <td>Written atomically as a write-ahead <code>in_progress</code> record before the first Jira mutation and updated on the same key when the run finishes; read when opening the Job Log tab (remains readable in read-only mode to Jira Administrators even if a license expires, while the app remains installed).</td>
+          <td>Job Log (per-job keys <code>gdpr:job:*</code>)</td>
+          <td>Written fail-closed as a write-ahead <code>in_progress</code> record before the first Jira mutation (aborting with zero Jira writes if storage is unavailable) and updated on the same key when the run finishes; read when opening the Job Log tab (remains readable in read-only mode to Jira Administrators even if a license expires, while the app remains installed).</td>
           <td>
             Up to 100 latest entries inside the Customer's Forge Storage: <code>jobId</code> (UUID),
             <code>executedAt</code> (UTC timestamp), <code>status</code> (<code>in_progress</code>,
-            <code>completed</code>, <code>partial</code>, or <code>failed</code>),
+            <code>completed</code>, <code>completed_with_errors</code>, <code>partial</code>,
+            <code>skipped</code>, <code>no_changes</code>, or <code>failed</code>),
             <code>mode</code> (<code>art17_erasure</code> or <code>art5_retention_erasure</code>),
-            optional <code>caseReference</code> (validated 1-40 character alphanumeric reference code
-            requiring letters and digits and rejecting names, IBAN, PESEL, NIP, SSN, and card numbers;
-            administrators must not enter personal data),
-            <code>operatorAccountId</code> (calling admin's Atlassian <code>accountId</code>, which is
-            personal data under GDPR), numeric counts (<code>issuesScanned</code>,
+            optional <code>caseReference</code> (1-40 char alphanumeric/reference code with
+            best-effort PII guardrail; administrators remain responsible for not entering personal
+            data), <code>operatorAccountId</code> (calling admin's opaque Atlassian
+            <code>accountId</code> reference), numeric counts (<code>issuesScanned</code>,
             <code>issuesModified</code>, <code>pendingCount</code>, <code>skippedCount</code>,
             <code>fieldsRedacted</code>, <code>commentsRedacted</code>,
-            <code>totalMatchesRedacted</code>, <code>manualReviewCount</code>, <code>errorCount</code>),
+            <code>totalMatchesRedacted</code>, <code>manualReviewCount</code>, <code>errorCount</code>,
+            <code>customFieldsSkipped</code>, <code>urlCustomFieldsSkipped</code>),
             <code>completed</code> / <code>truncated</code> booleans, and <code>checksumSha256</code>
             (SHA-256 checksum of the JSON job report).
           </td>
@@ -168,9 +173,11 @@
           <td>Ephemeral preview-binding, replay-guard &amp; concurrency-lock keys (<code>gdpr:preview-hmac-key:v1</code>, <code>gdpr:preview-used:*</code>, <code>gdpr:issue-lock:*</code>)</td>
           <td>Used server-side to authenticate Dry-Run preview tokens (HMAC-SHA256, read fresh from tenant-scoped KVS without cross-tenant process caching), prevent executing the same preview twice, and serialize concurrent edits to the same Jira issue key.</td>
           <td>
-            One random 256-bit HMAC key in Forge encrypted secret storage, 25-hour auto-expiring
-            single-use lock timestamps (<code>{ usedAt }</code>), and 90-second auto-expiring
-            per-issue lease timestamps (<code>{ lockedAt }</code>). Contains
+            One random 256-bit HMAC key in Forge encrypted secret storage, single-use replay-guard
+            timestamps (<code>{ usedAt }</code>, 25-hour TTL), and per-issue lease records
+            (<code>{ leaseId, lockedAt, expiresAt }</code>, 90-second TTL plus explicit timestamp
+            expiry check). Under Atlassian Forge KVS semantics, physical deletion of expired TTL
+            keys is asynchronous and may take up to 48 hours after expiry. Contains
             <strong>zero personal data</strong>, issue text, or search terms.
           </td>
         </tr>
@@ -187,13 +194,16 @@
 
     <h2>6. Retention &amp; Uninstall Lifecycle</h2>
     <p>
-      The Job Log stores at most the 100 most recent live redaction entries inside the Customer's
-      Atlassian Forge Key-Value Storage; older per-job entries (and any legacy
-      <code>gdpr:audit-ledger:v1</code> entry once surpassed by 100 newer runs) are automatically
-      rotated and deleted. Single-use preview execution locks (<code>gdpr:preview-used:*</code>,
-      containing no personal data) expire automatically after 25 hours. If your organization requires
-      longer retention for job records, copy and store the JSON or CSV job report (or export the Job
-      Log CSV) in your own archive.
+      The Job Log retains at most the 100 most recent live redaction entries inside the Customer's
+      Atlassian Forge Key-Value Storage; older per-job entries are rotated and deleted in bounded
+      passes (if a tight execution window skips pruning, the next Job Log read or run resumes
+      rotation). Single-use preview execution locks (<code>gdpr:preview-used:*</code>, containing no
+      personal data) carry a 25-hour TTL, and per-issue concurrency leases
+      (<code>gdpr:issue-lock:*</code>) carry a 90-second TTL plus an explicit <code>expiresAt</code>
+      timestamp checked on conflict; per Atlassian Forge KVS documentation, asynchronous physical
+      removal of expired TTL keys may take up to 48 hours after expiry. If your organization
+      requires longer retention for job records, copy and store the JSON or CSV job report (or
+      export the Job Log CSV) in your own archive.
     </p>
     <p>
       Uninstalling the app from a Jira Cloud site revokes its access immediately. Under Atlassian's
