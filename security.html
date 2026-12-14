@@ -108,7 +108,9 @@
         any service-managed <code>overrideEditableFlag</code> or per-field HTTP 400 fallback PUT,
         and re-verifies each comment's matching <code>id</code>, non-empty <code>updated</code>
         timestamp, structurally validated ADF <code>body</code> (top-level block nodes, allowlisted
-        node/mark types, parent-child nesting rules, and required mark attributes such as
+        node/mark types, parent-child nesting rules, non-empty container cardinality, strict
+        <code>mediaSingle</code> child order, and required node/mark attributes such as
+        <code>heading.attrs.level</code>, <code>panel.attrs.panelType</code>, and
         <code>link.attrs.href</code>) matching the approved source digest, JSM visibility, and role/group
         visibility via <code>GET /comment/{id}?expand=properties</code> immediately before each
         <code>PUT /comment</code> and any <code>overrideEditableFlag</code> fallback (failing closed
@@ -118,8 +120,9 @@
         scan parameter invalidates the preview, execution is restricted strictly to
         <code>key IN (...)</code> combined with any active project/retention/Extra JQL scope (falling
         back per-key with the same scope predicates if an approved issue was deleted), response
-        manual-review flag lists are capped (500 flags, preserving priority safety/coverage flags
-        first with exact <code>omittedManualReviewFlagsCount</code>) to stay well below Forge Bridge's
+        manual-review flag lists enforce a hard 500-flag ceiling (preserving priority safety/coverage
+        flags first, paired with a lossless per-issue <code>manualReviewSummary</code> and exact
+        <code>omittedManualReviewFlagsCount</code>) to stay well below Forge Bridge's
         5 MB invoke response limit, and issues or items that were modified concurrently, missing a
         version timestamp, not present in the approved preview, locked, deleted, fell out of retention
         scope, or no longer match are skipped with explicit flags (<code>changed_since_preview</code>,
@@ -173,11 +176,13 @@
         <code>sd.public.comment = { internal: !jsdPublic }</code> together with any existing role or
         group <code>visibility</code> restriction on <code>PUT /comment</code>. If a comment's
         visibility state cannot be verified, if <code>jsdPublic</code> or
-        <code>sd.public.comment.internal</code> is present as a non-boolean value (such as string
-        <code>"true"</code> / <code>"false"</code>), or if <code>jsdPublic</code> and
-        <code>sd.public.comment.internal</code> contradict each other, the app fails closed: it
-        skips the <code>PUT</code> and emits a <code>jsm_visibility_unknown</code> manual-review
-        flag. On explicitly non-JSM Jira projects, <code>sd.public.comment</code> is not added.
+        <code>sd.public.comment.internal</code> is present as a non-boolean value (such as
+        <code>null</code> or string <code>"true"</code> / <code>"false"</code>), if
+        <code>properties</code> is present in a malformed non-array shape, or if
+        <code>jsdPublic</code> and <code>sd.public.comment.internal</code> contradict each other,
+        the app fails closed: it skips the <code>PUT</code> and emits a
+        <code>jsm_visibility_unknown</code> manual-review flag. On explicitly non-JSM Jira projects,
+        <code>sd.public.comment</code> is not added.
       </li>
       <li>
         <strong>Silent notifications &amp; locked-workflow editing:</strong> Both issue field
