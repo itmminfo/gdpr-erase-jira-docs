@@ -213,9 +213,10 @@
         HTTP 429, 408, 5xx (500-599), network/transport errors, or local timeouts. On HTTP 429,
         the app stops the batch immediately and marks remaining issues pending (releasing the lease);
         on ambiguous HTTP 408, 5xx (excluding non-transient 501), unexpected or mismatched 2xx write
-        responses (Edit Issue requires HTTP 204 or HTTP 200 with matching <code>key</code>; Update
-        Comment requires HTTP 200 with matching <code>id</code>, consistent visibility, and non-original
-        valid body with confirmatory <code>GET</code> if ADF is normalized), network/transport errors, or local
+        responses (Edit Issue requires HTTP 204 No Content; Update Comment requires HTTP 200 with
+        matching <code>id</code>, positively confirmed JSM/role/group visibility, and canonical ADF
+        body matching the expected redaction - running a confirmatory <code>GET ?expand=properties</code>
+        if <code>PUT</code> omits body or visibility metadata), network/transport errors, or local
         timeouts, the app halts further writes on that issue, keeps its 90-second per-issue lease
         intact while an in-flight Jira write may still be completing, and marks the issue pending so
         a fresh Dry-Run verifies Jira state before any retry. Non-critical count queries
