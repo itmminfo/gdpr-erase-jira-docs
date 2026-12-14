@@ -67,7 +67,8 @@
         the signed <code>previewNonce</code> and approved <code>{ issueKey, updated }</code> snapshot
         returned by the preceding Dry-Run Preview. The HMAC binds all scan parameters, the executing
         operator, pinned custom field and URL field IDs, approved issue versions, per-issue approved
-        field IDs, comment IDs, and comment snapshot versions/visibility (<code>approvedPlans</code>),
+        field IDs and source content digests, comment IDs, and comment snapshot versions, source body
+        digests, and visibility (<code>approvedPlans</code>),
         scanned counts, truncation/approximate-total metadata, carried non-editable flags (with
         omitted-flag counts), and a 24-hour expiration. Any field or comment recovered only during
         execution re-scan (for example after a transient <code>comments_unavailable</code> error or
@@ -83,10 +84,10 @@
         an expired lease is reclaimed safely even while Forge KVS lazy TTL cleanup is pending, and a
         5-second near-expiry release safety margin), re-verifies non-empty
         <code>fields.updated</code> immediately before the first PUT (failing closed if missing or
-        changed), and re-verifies each comment's <code>updated</code> timestamp, JSM visibility, and
-        role/group visibility via <code>GET /comment/{id}?expand=properties</code> immediately
-        before each <code>PUT /comment</code> (a narrow race window between GET and PUT remains
-        because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing any
+        changed), and re-verifies each comment's <code>updated</code> timestamp, source body digest,
+        JSM visibility, and role/group visibility via <code>GET /comment/{id}?expand=properties</code>
+        immediately before each <code>PUT /comment</code> (a narrow race window between GET and PUT
+        remains because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing any
         scan parameter invalidates the preview, execution is restricted strictly to
         <code>key IN (...)</code> from the preview (falling back per-key if an approved issue was
         deleted), and issues or items that were modified concurrently, missing a version timestamp,
@@ -157,8 +158,9 @@
         and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP
         429/502/503/504, whereas non-idempotent <code>PUT</code> mutations retry only HTTP 429
         (rate-limit rejections before execution) and never blindly auto-retry ambiguous HTTP
-        502/503/504 responses (marking the issue pending so a fresh Dry-Run verifies Jira state
-        before any retry). Non-critical count queries
+        502/503/504 responses or local timeouts (halting further writes on that issue, keeping its
+        90-second per-issue lease intact while an in-flight Jira write may still be completing, and
+        marking the issue pending so a fresh Dry-Run verifies Jira state before any retry). Non-critical count queries
         (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on error or
         timeout instead of aborting scans. If a multi-field <code>PUT /issue</code> returns HTTP 400,
         the app retries field-by-field; transient 429/5xx write errors mark the issue pending
