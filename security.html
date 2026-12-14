@@ -158,7 +158,7 @@
         and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP
         429/502/503/504, whereas non-idempotent <code>PUT</code> mutations retry only HTTP 429
         (rate-limit rejections before execution) and never blindly auto-retry ambiguous HTTP
-        500/502/503/504 responses, network/transport errors, or local timeouts (halting further
+        408/5xx (including 500/502/503/504) responses, network/transport errors, or local timeouts (halting further
         writes on that issue, keeping its 90-second per-issue lease intact while an in-flight Jira
         write may still be completing, and marking the issue pending so a fresh Dry-Run verifies
         Jira state before any retry). Non-critical count queries
