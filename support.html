@@ -68,14 +68,15 @@
       <li><code>attachment_filename</code> / <code>attachments_present</code>: Binary files (PDFs, images, documents) cannot be redacted in place. Inspect and remove them manually if needed.</li>
       <li><code>url_custom_field</code>: A URL custom field matched target data and cannot be overwritten with plain placeholder text; clear or edit it manually.</li>
       <li><code>user_account_field</code>: The issue Reporter, Assignee, Creator, or Watcher matches the target user. Remove watchers manually or use Atlassian Admin account anonymization or deletion for user account records.</li>
-      <li><code>jsm_visibility_unknown</code>: A comment in a JSM or unverified-type project had an unverified or contradictory internal/public flag (<code>jsdPublic</code> vs <code>sd.public.comment</code>) and was skipped to prevent accidental exposure to portal customers.</li>
-      <li><code>changed_since_preview</code>: An issue was edited concurrently in Jira between Dry-Run Preview and execution (or had a missing/empty <code>fields.updated</code> timestamp), so it was skipped to protect newer edits.</li>
+      <li><code>jsm_visibility_unknown</code>: A comment in a JSM or unverified-type project had an unverified, non-boolean (e.g. string <code>"true"</code> / <code>"false"</code>), or contradictory internal/public flag (<code>jsdPublic</code> vs <code>sd.public.comment</code>) and was skipped to prevent accidental exposure to portal customers.</li>
+      <li><code>changed_since_preview</code>: An issue or comment was edited concurrently in Jira between Dry-Run Preview and execution (or had a missing/empty <code>fields.updated</code> / comment <code>updated</code> timestamp or changed comment visibility), so it was skipped to protect newer edits.</li>
+      <li><code>unapproved_item_since_preview</code>: A field or comment discovered during execution re-scan (for example after a transient <code>comments_unavailable</code> error or comment truncation during Dry-Run) was not part of the approved Dry-Run Preview and was skipped; re-run Dry-Run Preview to review and redact it.</li>
       <li><code>concurrent_execution_locked</code>: Another concurrent redaction run held a temporary per-issue lock on this ticket, so it was skipped to prevent lost updates.</li>
-      <li><code>missing_since_preview</code>: An approved issue from Dry-Run Preview was deleted or no longer accessible when live execution ran, so it was skipped.</li>
+      <li><code>missing_since_preview</code>: An approved issue or comment from Dry-Run Preview was deleted or no longer accessible when live execution ran, so it was skipped.</li>
       <li><code>no_longer_matches_since_preview</code>: An approved issue no longer contained editable matches during live execution and was skipped.</li>
       <li><code>cross_node_match</code> / <code>adf_attribute_match</code> / <code>url_numeric_preset_match</code>: A match spanned multiple ADF formatting marks/line breaks, lived inside non-URL smart-card <code>attrs.data</code>, or matched a numeric PII detector inside a URL/smart card (preserved instead of breaking numeric URL IDs). Review and edit manually.</li>
       <li><code>manual_review_flags_truncated</code>: More than 200 unique non-editable manual-review flags occurred in one preview batch; the exact omitted count is recorded in the Erasure Job Report.</li>
-      <li><code>custom_fields_cap_reached</code>: More than 25 editable text custom fields or 15 URL custom fields existed on the Jira site; skipped field counts and IDs are recorded in the Erasure Job Report and Job Log so admins can inspect them manually.</li>
+      <li><code>custom_fields_cap_reached</code>: More than 25 editable text custom fields or 15 URL custom fields existed on the Jira site; skipped field counts and up to 100 skipped field IDs are recorded in the Erasure Job Report JSON, while skipped field counts are recorded in the Job Log so admins can inspect them manually.</li>
       <li><code>comments_truncated</code> / <code>comments_unavailable</code> / <code>changelog_truncated</code> / <code>changelog_unavailable</code> / <code>watchers_unavailable</code> / <code>watchers_partial</code>: Coverage signals shown whenever an issue exceeds 200 comments, exceeds 100 changelog entries, returns an HTTP error, or Jira hides the watcher list under HTTP 200 (missing View Voters and Watchers permission). Any coverage signal marks DSAR <code>batchComplete: false</code> and <code>complete: false</code>.</li>
     </ul>
 
@@ -85,16 +86,23 @@
     </p>
     <ul>
       <li><strong>Issues per run:</strong> 1-50 configurable in Art. 17 redaction (default 10 recommended for writes), 1-50 in Art. 15 DSAR export (default 25), and 1-50 in Art. 5 aged-issues scan (default 40).</li>
-      <li><strong>Fields and history per issue:</strong> standard fields (Summary, Description, Environment), up to 25 editable text custom fields (prioritizing project-scoped fields when Project keys are set, then <code>textarea</code> and <code>textfield</code>, reporting skipped counts, names, and IDs), up to 15 URL custom fields (reporting any skipped URL fields), up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
-      <li><strong>Search terms &amp; sorting:</strong> up to 20 literal terms per run (entered one per line, minimum 3 characters each; whole-word matching applies to local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's full-text tokenization). Any custom <code>ORDER BY</code> in Extra JQL is restricted to stable immutable fields (<code>created</code>, <code>resolved</code>, <code>key</code>, <code>id</code>) with a deterministic <code>key</code> tiebreaker so pagination never skips edited tickets.</li>
+      <li><strong>Fields and history per issue:</strong> standard fields (Summary, Description, Environment), up to 25 editable text custom fields (prioritizing project-scoped fields when Project keys or positive JQL project clauses are set, then <code>textarea</code> and <code>textfield</code>, reporting skipped counts and names in preview, skipped counts and up to 100 skipped field IDs in the Erasure Job Report JSON, and skipped counts in the Job Log), up to 15 URL custom fields (reporting any skipped URL fields), up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
+      <li><strong>Search terms &amp; sorting:</strong> up to 20 literal terms per run (entered one per line, minimum 3 characters each; exact literal matching applies, so enter grammatical inflections such as Polish <code>Kowalskiego</code> or <code>Kowalska</code> on separate lines). Whole-word matching applies to local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's full-text tokenization; DSAR resolves up to 3 email identifiers per run via exact-match Jira user search; visible encoded URL decoding covers URL tokens beginning with <code>http://</code>, <code>https://</code>, <code>mailto:</code>, <code>tel:</code>, or <code>www.</code> (not bare scheme-less domains). Any custom <code>ORDER BY</code> in Extra JQL is restricted to stable immutable fields (<code>created</code>, <code>resolved</code>, <code>key</code>, <code>id</code>) with a deterministic <code>key</code> tiebreaker so pagination never skips edited tickets.</li>
     </ul>
     <p>
-      When a scan reports truncation or reaches Forge's 25-second budget in Tab 1, Tab 2, or Tab 3,
-      first complete any remaining pending/unscanned issues from the current page; the app preserves
-      the outer page cursor (<code>continuationPageToken</code>) so you can then click
-      <strong>Scan Next Batch</strong> (or <strong>Preview Next Batch</strong>) over immutable
-      <code>created DESC, key DESC</code> or <code>resolved ASC, key ASC</code> ordering, or narrow
-      your scope using Project keys or the <strong>Extra JQL filter</strong> field (for example:
+      In <strong>Tab 1 (Art. 17 / Art. 5 Redaction)</strong>, whenever a Dry-Run Preview finds
+      editable matches and also reports truncation or reaches Forge's 25-second budget,
+      <strong>execute the current Dry-Run Preview first (Step 2)</strong> before scanning remaining
+      unscanned issues or advancing to the next batch. After execution finishes, the app keeps any
+      remaining pending/unscanned issue keys queued and preserves the outer page cursor
+      (<code>continuationPageToken</code>) so you can scan the remaining issues from that page and
+      then advance via <strong>Preview Next Batch</strong> (or <strong>Run Fresh Dry-Run Preview for
+      Remaining Matches</strong> when literal terms or an Account ID prefilter are active). In
+      read-only <strong>Tab 2 (DSAR)</strong> and <strong>Tab 3 (Retention)</strong>, first scan any
+      remaining pending/unscanned issues from the current page and then click <strong>Scan Next
+      Batch</strong> over immutable <code>created DESC, key DESC</code> or
+      <code>resolved ASC, key ASC</code> ordering, or narrow your scope using Project keys or the
+      <strong>Extra JQL filter</strong> field (for example:
       <code>created &gt;= "2025-01-01" AND created &lt; "2025-07-01"</code>).
     </p>
 

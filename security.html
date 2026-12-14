@@ -66,21 +66,33 @@
         <code>gdpr:preview-hmac-key:v1</code>, with no cross-tenant in-process cache) together with
         the signed <code>previewNonce</code> and approved <code>{ issueKey, updated }</code> snapshot
         returned by the preceding Dry-Run Preview. The HMAC binds all scan parameters, the executing
-        operator, pinned custom field and URL field IDs, approved issue versions, scanned counts,
-        truncation/approximate-total metadata, carried non-editable flags (with omitted-flag counts),
-        and a 24-hour expiration. Verified preview tokens are claimed atomically as single-use locks
-        in Forge KVS (<code>gdpr:preview-used:*</code> with <code>keyPolicy: 'FAIL_IF_EXISTS'</code>
-        and 25-hour TTL; physical deletion by Forge KVS is asynchronous and may take up to 48 hours
-        after expiry) to prevent cross-container replay. Before each issue mutation, the app
-        acquires a 90-second per-issue KVS lease (<code>gdpr:issue-lock:*</code> storing
-        <code>{ leaseId, lockedAt, expiresAt }</code> so an expired lease is overwritten immediately
-        even while Forge KVS lazy TTL cleanup is pending) and re-verifies non-empty
+        operator, pinned custom field and URL field IDs, approved issue versions, per-issue approved
+        field IDs, comment IDs, and comment snapshot versions/visibility (<code>approvedPlans</code>),
+        scanned counts, truncation/approximate-total metadata, carried non-editable flags (with
+        omitted-flag counts), and a 24-hour expiration. Any field or comment recovered only during
+        execution re-scan (for example after a transient <code>comments_unavailable</code> error or
+        comment truncation during Dry-Run) is skipped and flagged
+        (<code>unapproved_item_since_preview</code>). Verified preview tokens are claimed atomically
+        as single-use locks in Forge KVS (<code>gdpr:preview-used:*</code> with
+        <code>keyPolicy: 'FAIL_IF_EXISTS'</code> and 25-hour TTL; physical deletion by Forge KVS is
+        asynchronous and may take up to 48 hours after expiry) to prevent cross-container replay.
+        Before each issue mutation, the app acquires an ownership-checked 90-second per-issue KVS
+        lease (<code>gdpr:issue-lock:*</code> storing
+        <code>{ leaseId, attemptId, lockedAt, expiresAt }</code>, using atomic
+        <code>gdpr:issue-lock:reclaim:*</code> takeover tickets with <code>FAIL_IF_EXISTS</code> so
+        an expired lease is reclaimed safely even while Forge KVS lazy TTL cleanup is pending, and a
+        5-second near-expiry release safety margin), re-verifies non-empty
         <code>fields.updated</code> immediately before the first PUT (failing closed if missing or
-        changed). Changing any scan parameter invalidates the preview, execution is restricted
-        strictly to <code>key IN (...)</code> from the preview (falling back per-key if an approved
-        issue was deleted), and issues that were modified concurrently, missing a version timestamp,
-        locked, deleted, or no longer match are skipped with explicit flags
-        (<code>changed_since_preview</code>, <code>concurrent_execution_locked</code>,
+        changed), and re-verifies each comment's <code>updated</code> timestamp, JSM visibility, and
+        role/group visibility via <code>GET /comment/{id}?expand=properties</code> immediately
+        before each <code>PUT /comment</code> (a narrow race window between GET and PUT remains
+        because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing any
+        scan parameter invalidates the preview, execution is restricted strictly to
+        <code>key IN (...)</code> from the preview (falling back per-key if an approved issue was
+        deleted), and issues or items that were modified concurrently, missing a version timestamp,
+        not present in the approved preview, locked, deleted, or no longer match are skipped with
+        explicit flags (<code>changed_since_preview</code>,
+        <code>unapproved_item_since_preview</code>, <code>concurrent_execution_locked</code>,
         <code>missing_since_preview</code>, <code>no_longer_matches_since_preview</code>).
       </li>
       <li>
@@ -121,7 +133,9 @@
         <code>jsdPublic</code> boolean (or <code>sd.public.comment</code> property) and passes
         <code>sd.public.comment = { internal: !jsdPublic }</code> together with any existing role or
         group <code>visibility</code> restriction on <code>PUT /comment</code>. If a comment's
-        visibility state cannot be verified or if <code>jsdPublic</code> and
+        visibility state cannot be verified, if <code>jsdPublic</code> or
+        <code>sd.public.comment.internal</code> is present as a non-boolean value (such as string
+        <code>"true"</code> / <code>"false"</code>), or if <code>jsdPublic</code> and
         <code>sd.public.comment.internal</code> contradict each other, the app fails closed: it
         skips the <code>PUT</code> and emits a <code>jsm_visibility_unknown</code> manual-review
         flag. On explicitly non-JSM Jira projects, <code>sd.public.comment</code> is not added.
@@ -138,9 +152,13 @@
       <li>
         <strong>Resilient updates, 429/5xx retries, Forge 25s time-budget guard &amp; fail-closed write-ahead Job Log:</strong>
         URL custom fields are flagged (<code>url_custom_field</code>) rather than overwritten with
-        plain text. Jira API calls use per-request timeouts and bounded retries on HTTP 429/502/503/504
-        honoring <code>Retry-After</code> (capped at 3.5 seconds per retry to stay within Forge's
-        25-second synchronous budget). Non-critical count queries
+        plain text. Jira API calls use per-request timeouts honoring <code>Retry-After</code>
+        (capped at 3.5 seconds per retry to stay within Forge's 25-second synchronous budget): read
+        and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP
+        429/502/503/504, whereas non-idempotent <code>PUT</code> mutations retry only HTTP 429
+        (rate-limit rejections before execution) and never blindly auto-retry ambiguous HTTP
+        502/503/504 responses (marking the issue pending so a fresh Dry-Run verifies Jira state
+        before any retry). Non-critical count queries
         (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on error or
         timeout instead of aborting scans. If a multi-field <code>PUT /issue</code> returns HTTP 400,
         the app retries field-by-field; transient 429/5xx write errors mark the issue pending
@@ -216,16 +234,25 @@
           non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), and numeric
           PII detectors inside URLs (<code>url_numeric_preset_match</code>) are surfaced as manual
           review flags and DSAR entries rather than auto-rewritten. DSAR email-to-Account-ID lookup
-          accepts only exact case-insensitive <code>emailAddress</code> matches (never prefix matches
-          or hidden-email single results). DSAR exports are excerpt-based discovery indexes (carrying
-          a CSV <code>WARNING_PRIVACY_REVIEW</code> row) and set <code>complete: false</code> with
+          queries up to 3 email identifiers per run and accepts only exact case-insensitive
+          <code>emailAddress</code> matches (never prefix matches or hidden-email single results),
+          and structured user-profile email matching in issue scanning uses strict exact normalized
+          email equality so <code>jan@example.com</code> never matches <code>jan@example.com.au</code>.
+          DSAR exports are excerpt-based discovery indexes (carrying a CSV
+          <code>WARNING_PRIVACY_REVIEW</code> row) and set <code>complete: false</code> with
           <code>DISCOVERY_SCOPE_LIMITED</code> whenever structural Jira JQL boundaries apply (while
           exposing <code>batchComplete</code> for batch-level execution health). Extra JQL narrows
-          scope via <code>AND</code> rather than expanding discovery, and <code>wholeWord</code>
-          applies to local text scanning while Jira's <code>text ~</code> prefilter uses Jira's
-          full-text tokenization. Up to 25 editable text custom fields (prioritizing project-scoped
-          fields when Project keys are set) and 15 URL custom fields are scanned per run, with
-          skipped counts and IDs surfaced in reports, Job Log, and post-execution warnings.
+          scope via <code>AND</code> rather than expanding discovery. Literal search matches exact
+          entered forms (grammatical inflections such as Polish <code>Kowalskiego</code> /
+          <code>Kowalska</code> must be entered as separate lines); <code>wholeWord</code> applies
+          to local text scanning while Jira's <code>text ~</code> prefilter uses Jira's full-text
+          tokenization, and visible encoded URL decoding applies only to URL tokens starting with
+          <code>http://</code>, <code>https://</code>, <code>mailto:</code>, <code>tel:</code>, or
+          <code>www.</code> (not bare scheme-less domains). Up to 25 editable text custom fields
+          (prioritizing project-scoped fields when Project keys or positive JQL project clauses are
+          set) and 15 URL custom fields are scanned per run, with skipped counts and up to 100
+          skipped field IDs surfaced in Erasure Job Reports and post-execution warnings, and skipped
+          field counts recorded in the Job Log.
         </li>
         <li>
           <strong>Job log rotation:</strong> Forge Key-Value Storage keeps up to the latest 100 live

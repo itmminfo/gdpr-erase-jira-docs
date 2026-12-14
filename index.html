@@ -49,16 +49,20 @@
         <p>
           Runs a read-only preview of matched fields and comments (up to 3 before/after snippets per
           field or comment) bound via an HMAC-SHA256 preview token and single-use replay lock to the
-          approved issue keys, pinned custom field IDs, operator account, and scan snapshot before
-          changing Jira. Updates plain text and Atlassian Document Format (ADF) nodes (including
-          <code>Environment</code>, <code>media.alt</code>, link marks on text and media, and
-          visible percent/<code>+</code>-encoded PII URLs), removes matching <code>mailto:</code>
-          links and <code>@mentions</code>, preserves Jira Service Management internal-note flags
-          (<code>sd.public.comment</code>) and comment visibility restrictions (failing closed on
-          JSM, unverified project types, or contradictory visibility signals), passes
-          <code>notifyUsers=false</code> and <code>overrideEditableFlag=true</code> (with automatic
-          400/403 fallback) on both field and comment updates, uses timestamp-checked per-issue
-          concurrency leases, enforces fail-closed version checks (<code>fields.updated</code>), and
+          approved issue keys, per-issue approved field IDs, comment IDs, and comment versions,
+          pinned custom field IDs, operator account, and scan snapshot before changing Jira. Any
+          field or comment recovered only during execution re-scan is skipped and flagged
+          (<code>unapproved_item_since_preview</code>). Updates plain text and Atlassian Document
+          Format (ADF) nodes (including <code>Environment</code>, <code>media.alt</code>, link marks
+          on text and media, and visible percent/<code>+</code>-encoded PII URLs), removes matching
+          <code>mailto:</code> links and <code>@mentions</code>, preserves Jira Service Management
+          internal-note flags (<code>sd.public.comment</code>) and comment visibility restrictions
+          (failing closed on JSM, unverified project types, non-boolean internal flags, or
+          contradictory visibility signals), passes <code>notifyUsers=false</code> and
+          <code>overrideEditableFlag=true</code> (with automatic 400/403 fallback) on both field and
+          comment updates, uses timestamp-checked per-issue concurrency leases, verifies issue
+          <code>fields.updated</code> and per-comment <code>updated</code>/visibility right before
+          writing (never blindly auto-retrying HTTP 502/503/504 on <code>PUT</code> writes), and
           requires typing <code>ERASE</code> before writing changes.
         </p>
       </div>
@@ -70,7 +74,7 @@
           comments (including comment authors), editable text custom fields, URL custom fields,
           attachment filenames, Reporter / Assignee / Creator / Watcher user fields, and immutable
           changelog history (including changelog authors). Supply an Atlassian <code>Account ID</code>
-          (or an email address, which the app resolves only on an exact case-insensitive email match
+          (or email addresses, up to 3 per run resolved only on an exact case-insensitive email match
           via Jira user search) to include role-based JQL discovery; term-only searches without an
           Account ID rely on Jira's full-text index (<code>text ~</code>). Supports Extra JQL
           narrowing filters (with stable <code>ORDER BY</code> validation), Next Batch and
@@ -175,17 +179,25 @@
           configurable in redaction with default 10 recommended to stay within Forge's 25-second
           synchronous limit, 1-50 in DSAR export with default 25, and 1-50 in aged-issues scan with
           default 40), up to 25 editable text custom fields (prioritizing project-scoped fields for
-          selected Project keys, then <code>textarea</code> and <code>textfield</code>, reporting
-          skipped counts, names, and IDs in the preview, report, Job Log, and post-execution warning
-          banner), up to 15 URL custom fields (reporting <code>urlCustomFieldsSkipped</code>), up to
-          200 comments per issue (flagging <code>comments_truncated</code> /
-          <code>comments_unavailable</code>), up to 100 changelog entries per issue, watcher lists
-          subject to Jira "View Voters and Watchers" permission (flagging
-          <code>watchers_partial</code> or <code>watchers_unavailable</code>), and up to 20 literal
-          search terms (one per line, minimum 3 characters each; whole-word matching applies to
-          local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's full-text
-          tokenization). Any known coverage or discovery-scope limitation sets DSAR
-          <code>complete: false</code>.
+          selected Project keys or positive JQL project filters, then <code>textarea</code> and
+          <code>textfield</code>, reporting skipped counts and names in the preview, skipped counts
+          and up to 100 skipped field IDs in the Erasure Job Report JSON and post-execution warning
+          banner, and skipped field counts in the Job Log), up to 15 URL custom fields (reporting
+          <code>urlCustomFieldsSkipped</code> and up to 100 skipped IDs in the report JSON, and
+          counts in the Job Log), up to 200 comments per issue (flagging
+          <code>comments_truncated</code> / <code>comments_unavailable</code>), up to 100 changelog
+          entries per issue, watcher lists subject to Jira "View Voters and Watchers" permission
+          (flagging <code>watchers_partial</code> or <code>watchers_unavailable</code>), up to 3
+          email addresses per DSAR run resolved via exact-match Jira user lookup, and up to 20
+          literal search terms (one per line, minimum 3 characters each). Literal matching searches
+          exact entered forms (enter grammatical inflections such as Polish declensions like
+          <code>Kowalskiego</code> or <code>Kowalska</code> as separate lines); whole-word matching
+          applies to local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's
+          full-text tokenization. Visible encoded URL decoding applies to URL tokens starting with
+          <code>http://</code>, <code>https://</code>, <code>mailto:</code>, <code>tel:</code>, or
+          <code>www.</code> (bare scheme-less domains such as
+          <code>example.com/?email=jan%40firma.pl</code> are not decoded as URL tokens). Any known
+          coverage or discovery-scope limitation sets DSAR <code>complete: false</code>.
         </li>
       </ul>
     </div>
