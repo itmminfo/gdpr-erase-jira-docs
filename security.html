@@ -59,7 +59,9 @@
       </li>
       <li>
         <strong>Bound Dry-Run Preview &amp; <code>ERASE</code> confirmation:</strong> Dry-Run previews,
-        DSAR scans, and aged-issues scans make zero write requests. Live redaction requires typing
+        DSAR scans, and aged-issues scans make no changes to Jira content (the first Dry-Run on a
+        fresh installation initializes a random 256-bit per-installation HMAC secret in encrypted
+        Forge secret storage). Live redaction requires typing
         <code>ERASE</code>, resolving and verifying the executing administrator's Atlassian
         <code>accountId</code> before HMAC signing and verification (preferring Forge's trusted
         <code>context.accountId</code>, falling back to <code>/rest/api/3/myself</code> when absent,
@@ -105,19 +107,24 @@
         missing, malformed, or changed), re-verifies issue version and approved field digests before
         any service-managed <code>overrideEditableFlag</code> or per-field HTTP 400 fallback PUT,
         and re-verifies each comment's matching <code>id</code>, non-empty <code>updated</code>
-        timestamp, schema-valid ADF <code>body</code> (top-level block nodes, allowlisted node and
-        mark types) matching the approved source digest, JSM visibility, and role/group
+        timestamp, structurally validated ADF <code>body</code> (top-level block nodes, allowlisted
+        node/mark types, parent-child nesting rules, and required mark attributes such as
+        <code>link.attrs.href</code>) matching the approved source digest, JSM visibility, and role/group
         visibility via <code>GET /comment/{id}?expand=properties</code> immediately before each
         <code>PUT /comment</code> and any <code>overrideEditableFlag</code> fallback (failing closed
         with zero PUTs if HTTP 200 omits <code>body</code>, mismatches <code>id</code>, or returns an
         invalid/incomplete snapshot; a narrow race window between GET and PUT
         remains because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing any
         scan parameter invalidates the preview, execution is restricted strictly to
-        <code>key IN (...)</code> from the preview (falling back per-key if an approved issue was
-        deleted), and issues or items that were modified concurrently, missing a version timestamp,
-        not present in the approved preview, locked, deleted, or no longer match are skipped with
-        explicit flags (<code>changed_since_preview</code>,
+        <code>key IN (...)</code> combined with any active project/retention/Extra JQL scope (falling
+        back per-key with the same scope predicates if an approved issue was deleted), response
+        manual-review flag lists are capped (500 flags, preserving priority safety/coverage flags
+        first with exact <code>omittedManualReviewFlagsCount</code>) to stay well below Forge Bridge's
+        5 MB invoke response limit, and issues or items that were modified concurrently, missing a
+        version timestamp, not present in the approved preview, locked, deleted, fell out of retention
+        scope, or no longer match are skipped with explicit flags (<code>changed_since_preview</code>,
         <code>unapproved_item_since_preview</code>, <code>concurrent_execution_locked</code>,
+        <code>out_of_scope_since_preview</code>,
         <code>missing_since_preview</code>, <code>no_longer_matches_since_preview</code>).
       </li>
       <li>
@@ -264,10 +271,15 @@
           <strong>ADF cross-node formatting, non-text attributes &amp; DSAR discovery limits:</strong>
           Phrases split across ADF formatting marks or hard breaks (<code>cross_node_match</code>),
           non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), numeric
-          PII detectors inside URLs (<code>url_numeric_preset_match</code>), and ambiguous literal
-          <code>+</code> query parameters adjacent to email addresses
-          (<code>url_ambiguous_plus_email</code>) are surfaced as manual
-          review flags and DSAR entries rather than auto-rewritten. DSAR email-to-Account-ID lookup
+          PII detectors inside URLs when built-in presets are enabled in Art. 17 Dry-Run/Erasure or
+          Art. 5 Retention Hygiene (<code>url_numeric_preset_match</code>, with matching scanner
+          entries), schemeless <code>www.</code> tokens that are both syntactically valid RFC 5322
+          email addresses and plausible URLs (<code>url_ambiguous_www_email</code>), and ambiguous
+          literal <code>+</code> query parameters adjacent to email addresses
+          (<code>url_ambiguous_plus_email</code>) are surfaced as manual review flags rather than
+          auto-rewritten (Art. 15 DSAR Export intentionally runs subject-targeted literal terms and
+          Account IDs with built-in PII presets disabled so unrelated people's numbers are not
+          exported). DSAR email-to-Account-ID lookup
           queries up to 3 email identifiers per run and accepts only exact case-insensitive
           <code>emailAddress</code> matches (never prefix matches or hidden-email single results),
           and structured user-profile email matching in issue scanning uses strict exact normalized
