@@ -212,11 +212,14 @@
         502/503/504 (and HTTP 429 only when Jira provides a valid RFC 9110 <code>Retry-After</code>
         header without signaling global or tenant quota exhaustion), whereas non-idempotent
         <code>PUT</code> mutations never blindly auto-retry HTTP 429, 408, 5xx (500-599),
-        network/transport errors, or local timeouts. On HTTP 429 for global, tenant, endpoint, or
-        unspecified <code>RateLimit-Reason</code>, the app stops the batch immediately and marks
-        remaining issues pending (releasing the lease when no accepted write is awaiting
-        confirmation, while keeping the 90-second lease intact if HTTP 429 occurs on a post-PUT
-        confirmatory <code>GET</code> after Jira already returned HTTP 200);
+        network/transport errors, or local timeouts. On terminal HTTP 429 responses (immediately on
+        global or tenant quota exhaustion, on missing/unparseable or over-budget
+        <code>Retry-After</code>, on <code>PUT</code> mutations, or once bounded read retries are
+        exhausted for endpoint, burst, or unspecified <code>RateLimit-Reason</code>), the app stops
+        the batch immediately and marks remaining issues pending (releasing the lease when no
+        accepted write is awaiting confirmation, while keeping the 90-second lease intact if HTTP
+        429 occurs on a post-PUT confirmatory <code>GET</code> after Jira already returned HTTP
+        200);
         on ambiguous HTTP 408, 5xx (excluding non-transient 501), unexpected or mismatched 2xx write
         responses (Edit Issue requires HTTP 204 No Content; Update Comment requires HTTP 200 with
         matching <code>id</code>, positively confirmed JSM/role/group visibility, and canonical ADF
