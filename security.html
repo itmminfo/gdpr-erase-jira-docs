@@ -311,7 +311,10 @@
           payload exceeds those caps; other opaque extension payloads such as
           <code>extension.attrs.parameters</code>, <code>blockCard.attrs.datasource</code>, and
           <code>mediaInline.attrs.data</code> are not scanned for PII and are preserved verbatim
-          during writes, including lossless preservation of &gt;53-bit JSON numeric identifiers), numeric
+          during writes, including lossless preservation of &gt;53-bit JSON numeric identifiers, and
+          <code>blockCard</code> nodes carrying <code>attrs.datasource</code> are preserved untouched
+          and routed to <code>adf_attribute_match</code> manual review even when <code>attrs.url</code>
+          also matches), numeric
           PII detectors inside URLs when built-in presets are enabled in Art. 17 Dry-Run/Erasure or
           Art. 5 Retention Hygiene (<code>url_numeric_preset_match</code>, with matching scanner
           entries), schemeless <code>www.</code> tokens that are both syntactically valid RFC 5322
