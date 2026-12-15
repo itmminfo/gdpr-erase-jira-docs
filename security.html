@@ -226,8 +226,8 @@
         intact while an in-flight Jira write may still be completing, and marks the issue pending so
         a fresh Dry-Run verifies Jira state before any retry. Non-critical count queries
         (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on normal
-        errors or timeouts instead of aborting scans, while propagating explicit global or tenant
-        HTTP 429 quota exhaustion. If a multi-field <code>PUT /issue</code> returns HTTP 400,
+        errors or timeouts instead of aborting scans, while propagating terminal HTTP 429 rate
+        limits (global, tenant, endpoint, unspecified, or exhausted burst retries). If a multi-field <code>PUT /issue</code> returns HTTP 400,
         the app retries field-by-field after re-verifying live issue version and field digests;
         transient 429/408/5xx write errors mark the issue pending
         (<code>completed: false</code>), while permanent write errors record
