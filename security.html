@@ -256,7 +256,7 @@
         <code>Set-Content -Encoding utf8 report.json</code>):
         (1) parse the exported UTF-8 JSON object (stripping any leading UTF-8 BOM),
         (2) remove the top-level <code>checksumSha256</code> property while keeping the remaining key order unchanged and serialize it as compact UTF-8 JSON (<code>JSON.stringify(rest)</code> with no indentation), and
-        (3) compute SHA-256 over those UTF-8 bytes and compare <code>sha256:&lt;hex&gt;</code> against both the report's <code>checksumSha256</code> and the corresponding full checksum in the Job Log CSV.
+        (3) compute SHA-256 over those UTF-8 bytes and compare <code>sha256:&lt;hex&gt;</code> against both the report's <code>checksumSha256</code> and the corresponding full checksum in the Job Log CSV (for extreme bridge-compacted exports carrying <code>compactedForBridgeLimit: true</code>, <code>checksumSha256</code> verifies the exported compacted JSON itself while <code>fullReportChecksumSha256</code> matches the full pre-compaction checksum stored in the Job Log; compacted exports verify only the exported content and cannot reconstruct omitted rows).
         Example one-liner with Node.js (strips UTF-8 BOM automatically):
         <code>node -e "const fs=require('fs'),c=require('crypto');const raw=fs.readFileSync('report.json','utf8').replace(/^\uFEFF/,'');const {checksumSha256,...p}=JSON.parse(raw);console.log('sha256:'+c.createHash('sha256').update(JSON.stringify(p),'utf8').digest('hex')===checksumSha256);"</code>
         This checksum detects accidental modification after export; it is not a cryptographic signature
