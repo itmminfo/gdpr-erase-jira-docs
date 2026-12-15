@@ -6,6 +6,7 @@
   <title>Security &amp; Technical Overview - GDPR Erase &amp; DSAR for Jira</title>
   <link rel="icon" type="image/svg+xml" href="./app-icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
+  <style>code { overflow-wrap: anywhere; }</style>
 </head>
 <body>
   <header class="topbar">
@@ -79,6 +80,10 @@
         above 64 KB plain base64url and bounded against the full UTF-8 <code>executeErasure</code>
         request envelope to stay comfortably below Forge Bridge's 500 KB invoke request limit, with
         HMAC authenticated strictly before any inflation and a 4 MB decompressed ceiling).
+        For Art.&nbsp;5 cleanup, the token also binds <code>olderThanDays</code> (a&nbsp;whole number
+        from 1 to 3650). The server checks that the retention filter matches the selected age
+        and adds its own <code>resolved &lt;= -Nd</code> condition to every search, including
+        resumed previews and the check of approved issues before writing.
         Approved plans are checked in both directions during execution re-scan: any field or comment
         recovered only during execution re-scan (for example after a transient
         <code>comments_unavailable</code> error or comment truncation during Dry-Run) is skipped and
@@ -87,6 +92,8 @@
         (<code>missing_since_preview</code> / <code>no_longer_matches_since_preview</code>) and
         recorded in <code>skippedIssueKeys</code> (while malformed HTTP 200 comment list payloads
         fail closed as <code>comments_unavailable</code> and mark the run <code>partial</code>).
+        If the app cannot verify comments during the execution scan, the issue remains pending
+        and the report shows <code>partial</code>, even if the issue changed after preview.
         Verified preview tokens are claimed atomically
         as single-use locks in Forge KVS (<code>gdpr:preview-used:*</code> with
         <code>keyPolicy: 'FAIL_IF_EXISTS'</code> and 25-hour TTL; physical deletion by Forge KVS is
@@ -155,7 +162,11 @@
         nodes while preserving ADF schema validity (checking boundaries across adjacent inline text
         nodes and percent-decoded URL boundaries so split-node or encoded suffixes such as
         <code>.au</code> / <code>%2Eau</code> / trailing encoded <code>%2E</code> never corrupt
-        another person's email; read-only Jira changelog history uses the same URL-aware detector). Matches split
+        another person's email; read-only Jira changelog history uses the same URL-aware detector).
+        When the link text forms part of another address, the app preserves the matching
+        <code>mailto:</code> recipient. It reports separate matches in the link title or hidden
+        recipients and query parameters as <code>adf_attribute_match</code> for manual review.
+        Matches split
         across multiple ADF formatting marks or line breaks (<code>cross_node_match</code>), matches
         inside non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>),
         numeric-only PII presets matching digits inside URLs/smart cards when presets are enabled
@@ -356,7 +367,9 @@
           pruning of older per-job keys beyond entry 100 runs best-effort in bounded time-limited passes
           (up to 25 deletes per pass when sufficient execution budget remains; older keys beyond 100 may
           temporarily remain in Forge Key-Value Storage until a subsequent Job Log read or run completes
-          pruning). Export the Job Log CSV or archive each run's JSON/CSV report externally if long-term
+          pruning). If the storage scan returns duplicate keys, repeats a&nbsp;cursor or returns an empty page
+          with a&nbsp;continuation cursor, the app skips deletion for that pass.
+          Export the Job Log CSV or archive each run's JSON/CSV report externally if long-term
           retention is required.
         </li>
       </ul>
