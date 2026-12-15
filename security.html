@@ -154,7 +154,8 @@
         <code>status</code> text, and replaces matching <code>@mention</code> and smart-card URL
         nodes while preserving ADF schema validity (checking boundaries across adjacent inline text
         nodes and percent-decoded URL boundaries so split-node or encoded suffixes such as
-        <code>.au</code> / <code>%2Eau</code> never corrupt another person's email). Matches split
+        <code>.au</code> / <code>%2Eau</code> / trailing encoded <code>%2E</code> never corrupt
+        another person's email; read-only Jira changelog history uses the same URL-aware detector). Matches split
         across multiple ADF formatting marks or line breaks (<code>cross_node_match</code>), matches
         inside non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>),
         numeric-only PII presets matching digits inside URLs/smart cards when presets are enabled
