@@ -209,9 +209,14 @@
         plain text. Jira API calls use per-request timeouts honoring <code>Retry-After</code>
         (capped at 3.5 seconds per retry to stay within Forge's 25-second synchronous budget): read
         and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP
-        429/502/503/504, whereas non-idempotent <code>PUT</code> mutations never blindly auto-retry
-        HTTP 429, 408, 5xx (500-599), network/transport errors, or local timeouts. On HTTP 429,
-        the app stops the batch immediately and marks remaining issues pending (releasing the lease);
+        502/503/504 (and HTTP 429 only when Jira provides a valid RFC 9110 <code>Retry-After</code>
+        header without signaling global or tenant quota exhaustion), whereas non-idempotent
+        <code>PUT</code> mutations never blindly auto-retry HTTP 429, 408, 5xx (500-599),
+        network/transport errors, or local timeouts. On HTTP 429 for global, tenant, endpoint, or
+        unspecified <code>RateLimit-Reason</code>, the app stops the batch immediately and marks
+        remaining issues pending (releasing the lease when no accepted write is awaiting
+        confirmation, while keeping the 90-second lease intact if HTTP 429 occurs on a post-PUT
+        confirmatory <code>GET</code> after Jira already returned HTTP 200);
         on ambiguous HTTP 408, 5xx (excluding non-transient 501), unexpected or mismatched 2xx write
         responses (Edit Issue requires HTTP 204 No Content; Update Comment requires HTTP 200 with
         matching <code>id</code>, positively confirmed JSM/role/group visibility, and canonical ADF
@@ -220,8 +225,9 @@
         timeouts, the app halts further writes on that issue, keeps its 90-second per-issue lease
         intact while an in-flight Jira write may still be completing, and marks the issue pending so
         a fresh Dry-Run verifies Jira state before any retry. Non-critical count queries
-        (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on error or
-        timeout instead of aborting scans. If a multi-field <code>PUT /issue</code> returns HTTP 400,
+        (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on normal
+        errors or timeouts instead of aborting scans, while propagating explicit global or tenant
+        HTTP 429 quota exhaustion. If a multi-field <code>PUT /issue</code> returns HTTP 400,
         the app retries field-by-field after re-verifying live issue version and field digests;
         transient 429/408/5xx write errors mark the issue pending
         (<code>completed: false</code>), while permanent write errors record
