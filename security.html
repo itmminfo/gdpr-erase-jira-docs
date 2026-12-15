@@ -305,7 +305,10 @@
         <li>
           <strong>ADF cross-node formatting, non-text attributes &amp; DSAR discovery limits:</strong>
           Phrases split across ADF formatting marks or hard breaks (<code>cross_node_match</code>),
-          non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>), numeric
+          non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>; inspected up
+          to depth 8, 50 items per level, and 1,000 visited nodes, emitting an explicit
+          <code>adf_data_truncated</code> priority coverage-gap flag whenever a card's JSON-LD
+          payload exceeds those caps), numeric
           PII detectors inside URLs when built-in presets are enabled in Art. 17 Dry-Run/Erasure or
           Art. 5 Retention Hygiene (<code>url_numeric_preset_match</code>, with matching scanner
           entries), schemeless <code>www.</code> tokens that are both syntactically valid RFC 5322
