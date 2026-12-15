@@ -310,11 +310,14 @@
           <code>adf_data_truncated</code> priority coverage-gap flag whenever a card's JSON-LD
           payload exceeds those caps; other opaque extension payloads such as
           <code>extension.attrs.parameters</code>, <code>blockCard.attrs.datasource</code>, and
-          <code>mediaInline.attrs.data</code> are not scanned for PII and are preserved verbatim
-          during writes, including lossless preservation of &gt;53-bit JSON numeric identifiers, and
-          <code>blockCard</code> nodes carrying <code>attrs.datasource</code> are preserved untouched
-          and routed to <code>adf_attribute_match</code> manual review even when <code>attrs.url</code>
-          also matches), numeric
+          <code>mediaInline.attrs.data</code> are not scanned for PII and are preserved with intact
+          JSON structure, values, array order, empty containers, and lossless precision for
+          &gt;53-bit / imprecise JSON numbers during writes (standard JSON re-serialization applies
+          to whitespace, string escapes, and equivalent safe numeric forms such as <code>1.0</code>
+          vs <code>1</code>), and smart cards carrying <code>attrs.datasource</code>,
+          <code>attrs.data</code>, or unknown payload attributes are preserved without replacing the
+          card node and routed to <code>adf_attribute_match</code> manual review even when
+          <code>attrs.url</code> also matches), numeric
           PII detectors inside URLs when built-in presets are enabled in Art. 17 Dry-Run/Erasure or
           Art. 5 Retention Hygiene (<code>url_numeric_preset_match</code>, with matching scanner
           entries), schemeless <code>www.</code> tokens that are both syntactically valid RFC 5322
