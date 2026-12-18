@@ -26,13 +26,13 @@
 
   <main class="main">
     <h1>Terms of Service (EULA)</h1>
-    <p class="meta">Effective date: December 14, 2026</p>
+    <p class="meta">Revised December&nbsp;16, 2026</p>
 
     <p>
       These Terms of Service (End-User License Agreement, "Terms") govern your organization's use of
       <strong>GDPR Erase &amp; DSAR for Jira</strong> ("App"), provided by
       <strong>Michał Maksymowicz Usługi Informatyczne</strong> (brand: <strong>ITMM</strong>),
-      os. Józefa Strusia 18 lok. 231, 31-810 Kraków, Poland, NIP: 6783021983, REGON: 123097889 ("Vendor").
+      os. Józefa Strusia 18&nbsp;lok. 231, 31-810&nbsp;Kraków, Poland, NIP:&nbsp;6783021983, REGON:&nbsp;123097889 ("Vendor").
     </p>
 
     <h2>1. Scope, B2B Use &amp; Acceptance</h2>
@@ -41,37 +41,63 @@
       By installing or using the App on an Atlassian Cloud site, you confirm that you have authority to
       bind your organization ("Customer") to these Terms. Subscriptions, free-tier entitlements,
       evaluations, billing, renewals, and refunds are processed by Atlassian under Atlassian's
-      Marketplace Terms of Use. Atlassian is not a party to these Terms and has no obligations or
+      Marketplace Terms of Use. Atlassian is not a&nbsp;party to these Terms and has no obligations or
       liability under them.
     </p>
 
     <h2>2. License Grant</h2>
     <p>
-      Subject to an active Atlassian Marketplace license (including the free tier for up to 10 users,
-      30-day evaluations, or paid subscriptions), Vendor grants Customer a non-exclusive,
+      Subject to an active Atlassian Marketplace license (including the free tier for up to 10&nbsp;users,
+      30-day evaluations, or paid subscriptions), Vendor grants Customer a&nbsp;non-exclusive,
       non-transferable license (revocable in the event of material breach of these Terms or expiration
       or termination of Customer's Marketplace license) to use the App on the licensed Atlassian Cloud
-      site solely for Customer's internal administration and compliance workflows. Following license
-      expiration, Jira Administrators retain read-only access to the Job Log tab to inspect or export
-      historical run summaries while the App remains installed.
+      site solely for Customer's internal administration and compliance workflows. After license
+      expiration, Jira administrators may still read the Job Log, export its CSV and
+      <a href="./support.html#stored-data">export stored App data in JSON</a> while
+      Atlassian allows the installed App to run.
     </p>
 
-    <h2>3. Customer Responsibilities &amp; Irreversible Edits</h2>
+    <h2 id="scope">3. Customer Responsibilities &amp; Irreversible Edits</h2>
     <ul>
       <li>
-        <strong>Dry-Run verification and backups:</strong> Live redaction permanently overwrites matched
-        text in Jira issue fields and comments. Customer is solely responsible for reviewing Dry-Run
-        previews (including comment previews, skipped custom-field warnings, and manual-review flags),
-        narrowing project or JQL scope, entering only non-personal ticket/case identifiers into the
-        optional <code>Case Reference</code> field (up to 40 alphanumeric/reference characters;
-        input checks are a best-effort guardrail only), and maintaining backups before typing
-        <code>ERASE</code>.
+        <strong>Before processing personal data.</strong> The Customer determines the authorized
+        scope and documents its instructions. ITMM acts as a&nbsp;processor for these operations.
+        If the Customer acts on behalf of another controller, the Customer must obtain
+        authorization to engage ITMM as a&nbsp;sub-processor. The parties must agree written
+        processing terms under GDPR Article&nbsp;28 before starting. Contact
+        <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> to arrange the agreement.
+        Both parties must accept the same version and the completed processing schedule
+        in writing. Installation alone does not establish a&nbsp;data processing agreement.
+        See the
+        <a href="./privacy.html#roles">Privacy Policy</a> for the division of responsibilities.
+      </li>
+      <li id="excluded-data">
+        <strong>Excluded data.</strong> Do not use the App on records containing
+        <a href="https://developer.atlassian.com/platform/marketplace/atlassian-developer-terms/">Sensitive Personal Information</a>
+        under the <a href="https://developer.atlassian.com/platform/forge/developer-terms/">Forge Terms, Section&nbsp;5</a>.
+        Examples include special categories under GDPR Article&nbsp;9, government identifiers
+        such as PESEL and SSN, and payment card data covered by PCI DSS. Also exclude criminal
+        conviction and offence data. Use only synthetic examples for these patterns.
+        This restriction covers searches, previews, exports and edits. The App reads content
+        even when a&nbsp;detector is off. If you cannot exclude these records before scanning,
+        do not run the App on that scope.
       </li>
       <li>
-        <strong>Compliance responsibility:</strong> The App is a technical administration utility and does
-        not provide legal advice or guarantee GDPR, CCPA, or other regulatory compliance. DSAR exports
-        provide a discovery index with context excerpts rather than a complete verbatim Art. 15(3)
-        data copy. Customer remains the Data Controller responsible for legal bases, retention rules,
+        <strong>Dry-Run verification and backups.</strong> Live redaction permanently overwrites
+        matched text in Jira issue fields and comments. The Customer must maintain backups, limit
+        the scope by project or JQL as needed and review the preview, including comments,
+        skipped-field warnings and manual review flags. Use only a&nbsp;non-personal code of up to
+        40&nbsp;characters in the optional <strong>Case Ref</strong> field. Validation cannot detect
+        all personal data. Any change to Case Ref clears the preview and confirmation. Review
+        a&nbsp;fresh preview before typing <code>ERASE</code> in uppercase without spaces and
+        confirming execution.
+      </li>
+      <li>
+        <strong>Compliance responsibility.</strong> The App is an administration tool. It provides
+        no legal advice or guarantee of regulatory compliance. DSAR exports provide a&nbsp;discovery
+        index with context excerpts. A&nbsp;complete copy under Article&nbsp;15(3) may require further
+        work. The Customer must establish its legal authority and retention rules or follow
+        the controller's instructions where applicable. The Customer remains responsible for
         inspecting source tickets and reviewing DSAR excerpts before release (to exclude JSM internal
         notes or third-party personal data), handling immutable Jira changelog entries (including
         history created by field updates), reviewing or removing binary attachments and URL custom
@@ -82,16 +108,34 @@
 
     <h2>4. Platform Dependency &amp; Support</h2>
     <p>
-      The App runs on Atlassian Forge infrastructure. Availability, storage lifecycle, and data residency
-      depend on Atlassian Cloud and Jira Cloud REST API availability. Technical support is provided via
-      <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> on a best-effort basis during business
-      hours (Monday to Friday, 08:00-16:00 <code>Europe/Warsaw</code>, excluding Polish public holidays),
-      with a target response time of 2 business days.
+      The App depends on Atlassian Forge and the Jira Cloud REST API. Forge execution limits,
+      storage quotas, Jira rate limits and service interruptions can stop a&nbsp;batch or leave
+      a&nbsp;preview or DSAR export incomplete. A&nbsp;timeout during redaction may leave partial
+      changes in Jira. Some issues may be pending, and the outcome of an individual write may
+      be unclear. The App cannot roll back changes that Jira has already applied.
+    </p>
+    <p>
+      Check the report for skipped or pending issues and any indication of truncation.
+      Before retrying an interrupted redaction, check the Job Log and affected Jira records,
+      narrow the remaining scope and review a&nbsp;fresh preview. Resume or repeat incomplete
+      discovery scans and check coverage before relying on an export. See
+      <a href="./support.html">Support</a> for batching guidance and the
+      <a href="./privacy.html#residency">Privacy Policy</a> for storage locations and retention.
+    </p>
+    <p>
+      Contact <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> for technical support.
+      Regular hours are Monday to Friday, 08:00-16:00 <code>Europe/Warsaw</code>, excluding Polish
+      public holidays. Under the
+      <a href="https://www.atlassian.com/licensing/marketplace/partneragreement">Marketplace Partner Agreement</a>,
+      the Vendor will reply within 24&nbsp;hours to requests Atlassian identifies as critical,
+      including weekends and holidays. For other requests the target is 2&nbsp;business days
+      and the deadline is 5&nbsp;business days. These times apply to the first response.
+      Resolution may take longer.
     </p>
 
     <h2>5. Disclaimer &amp; Limitation of Liability</h2>
     <p>
-      The App is provided "AS IS" without implied warranties of merchantability, fitness for a particular
+      The App is provided "AS IS" without implied warranties of merchantability, fitness for a&nbsp;particular
       purpose, or uninterrupted operation.
     </p>
     <p>
@@ -108,19 +152,26 @@
       <li>
         <strong>Intellectual property:</strong> Vendor retains all right, title, and interest in and
         to the App, its source code, documentation, and trademarks. Except for the limited license
-        granted in Section 2, no rights are transferred to Customer.
+        granted in Section&nbsp;2, no rights are transferred to Customer.
       </li>
       <li>
         <strong>Termination:</strong> Customer may terminate these Terms at any time by cancelling
         its Atlassian Marketplace subscription and uninstalling the App from its Jira Cloud site.
         Vendor may suspend or terminate Customer's license in the event of material breach of these
         Terms or expiration/termination of the Marketplace entitlement. Sections 3, 5, 6, and 7
-        survive termination.
+        survive termination. Before uninstalling, agree on the return or deletion of data
+        with ITMM and complete any requested return. Pause writes before exporting stored data
+        and confirm receipt with the authorized recipient. Exporting does not delete data.
+        The agreed data processing terms
+        take priority for processing on the Customer's behalf. Duties concerning
+        confidentiality, return and deletion continue after termination.
       </li>
       <li>
         <strong>Changes to Terms:</strong> Vendor may update these Terms from time to time by
-        publishing a revised version on this page with an updated effective date. Continued use of
+        publishing a&nbsp;revised version on this page with an updated effective date. Continued use of
         the App after the effective date constitutes acceptance of the updated Terms.
+        Changes to a&nbsp;separate data processing agreement require written acceptance
+        by both parties.
       </li>
     </ul>
 

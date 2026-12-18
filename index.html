@@ -28,92 +28,80 @@
   <main class="main">
     <h1>GDPR Erase &amp; DSAR for Jira</h1>
     <p class="lead">
-      A Jira Cloud admin tool built on Atlassian Forge for finding, exporting, and redacting
-      personal data inside issue summaries, ADF descriptions, environments, comments, and editable
-      text custom fields.
-      The app manifest declares no external fetch domains or remote backends.
+      Jira Cloud and Jira Service Management administrators can find personal data, export
+      matches and redact approved text in issues and comments. The app runs on Atlassian
+      Forge and declares no external fetch domains or remote backends.
     </p>
 
     <div class="callout">
       <p>
-        Native Atlassian account deletion anonymizes user profiles, but names, email addresses,
-        phone numbers, IBANs, and ID numbers typed into issue descriptions, comments, and text custom
-        fields remain in Jira. This app helps Jira Administrators locate those matches, review them in
-        a read-only dry run, and redact editable text fields and comments.
+        Deleting an account can leave names, phone numbers and email addresses in Jira text.
+        Start with the <a href="#how-to">read-only preview</a> to see what would change.
+        Review <a href="./support.html#custom-fields">URL custom fields</a>, attachments and issue
+        history separately. The app leaves URL fields, attachment files and existing
+        history entries unchanged.
       </p>
     </div>
 
-    <h2 class="no-border">What the app does</h2>
+    <p>
+      <strong>Before you scan,</strong> agree <a href="./privacy.html#roles">processing terms with ITMM</a>
+      and check the <a href="./terms.html#excluded-data">data restrictions</a>. Keep sensitive
+      records outside the selected scope, including during discovery and previews.
+    </p>
+
+    <h2 class="no-border">What the app does in version&nbsp;3.15.0</h2>
     <div class="grid">
       <div class="card">
-        <h3>1. Dry-Run &amp; Text Redaction (Art. 17 support)</h3>
+        <h3>1. Dry-Run &amp; Text Redaction (Art.&nbsp;17&nbsp;support)</h3>
         <p>
-          Runs a read-only preview of matched fields and comments (up to 3 before/after snippets per
-          field or comment) bound via an HMAC-SHA256 preview token and single-use replay lock to the
-          approved issue keys, per-issue approved field IDs, comment IDs, and comment versions,
-          pinned custom field IDs, operator account, and scan snapshot before changing Jira. Any
-          field or comment recovered only during execution re-scan is skipped and flagged
-          (<code>unapproved_item_since_preview</code>). Updates plain text and Atlassian Document
-          Format (ADF) nodes (including <code>Environment</code>, <code>media.alt</code>, link marks
-          on text and media, and visible percent/<code>+</code>-encoded PII URLs), removes matching
-          <code>mailto:</code> links and <code>@mentions</code>, preserves Jira Service Management
-          internal-note flags (<code>sd.public.comment</code>) and comment visibility restrictions
-          (failing closed on JSM, unverified project types, non-boolean internal flags, or
-          contradictory visibility signals), passes <code>notifyUsers=false</code> and
-          <code>overrideEditableFlag=true</code> (with freshness-checked 400/403 fallback) on both field and
-          comment updates, uses timestamp-checked per-issue concurrency leases, verifies issue
-          <code>fields.updated</code> and per-comment <code>id</code>/<code>updated</code>/<code>body</code>
-          digest/visibility right before writing (never blindly auto-retrying HTTP 429, 408, 5xx,
-          transport errors, or timeouts on <code>PUT</code> writes), and
-          requires typing <code>ERASE</code> before writing changes.
+          Compare up to 3&nbsp;before-and-after excerpts per matched field or comment.
+          The preview covers summaries, descriptions, environments, supported text custom
+          fields and comments, including rich text in Atlassian Document Format (ADF).
+          Check public replies and internal notes before typing <code>ERASE</code>.
+          The app <a href="./security.html#approval">checks the signed preview</a> before
+          writing and skips any JSM comment whose visibility it cannot verify.
         </p>
       </div>
       <div class="card">
-        <h3>2. DSAR Discovery Index &amp; CSV/JSON Export (Art. 15 support)</h3>
+        <h3>2. DSAR Discovery Index &amp; CSV/JSON Export (Art.&nbsp;15&nbsp;support)</h3>
         <p>
-          Read-only discovery index (returning matched locations with short context excerpts, not a
-          complete verbatim Art. 15(3) data copy) across summaries, descriptions, environments,
-          comments (including comment authors), editable text custom fields, URL custom fields,
-          attachment filenames, Reporter / Assignee / Creator / Watcher user fields, and immutable
-          changelog history (including changelog authors). Supply an Atlassian <code>Account ID</code>
-          (or email addresses, up to 3 per run resolved only on an exact case-insensitive email match
-          via Jira user search) to include role-based JQL discovery; term-only searches without an
-          Account ID rely on Jira's full-text index (<code>text ~</code>). Supports Extra JQL
-          narrowing filters (with stable <code>ORDER BY</code> validation), Next Batch and
-          pending-issue resume pagination (preserving the outer page cursor across resumes), honest
-          completeness reporting (<code>complete</code>, <code>batchComplete</code>,
-          <code>WARNING_COVERAGE_GAP</code>, <code>WARNING_PARTIAL_RESULT</code>,
-          <code>WARNING_DISCOVERY_SCOPE</code>, <code>WARNING_PRIVACY_REVIEW</code>), formula-safe
-          CSV, and structured JSON for local copy by the administrator.
+          Enter subject identifiers in Tab&nbsp;2 and select <strong>Generate DSAR Export Report</strong>.
+          Supply the Atlassian Account ID if known to include roles and mentions.
+          For each issue Jira returns, the app also checks URL custom fields, attachment
+          filenames, comment authors and issue history, including authors.
+          The CSV and JSON files contain short excerpts. Check the
+          <a href="./support.html#dsar-coverage">coverage warnings</a> and source issues before
+          preparing a&nbsp;response.
         </p>
       </div>
       <div class="card">
-        <h3>3. Aged Resolved Issues Scan (Art. 5 support)</h3>
+        <h3>3. Aged Resolved Issues Scan (Art.&nbsp;5&nbsp;support)</h3>
         <p>
-          Scans resolved issues older than a chosen number of days for emails, EU/US phone numbers
-          (with date and IPv4 exclusion), MOD-97 validated ISO 13616 IBANs, Polish PESEL (checksum and
-          calendar date), Polish NIP / PL VAT, US SSN, and Luhn-validated payment card numbers.
-          Supports Extra JQL, Next Batch pagination, and one-click handoff to Tab 1 in
-          <code>art5_retention_erasure</code> mode. Issue age alone does not define legal retention;
-          your organization sets the retention criteria.
+          Choose an age threshold and <a href="./support.html#detectors">detectors</a> in
+          Tab&nbsp;3. Select <strong>Scan Aged Resolved Tickets</strong> to review matches
+          without editing Jira. Use only synthetic examples for government IDs or payment cards.
+          Your organization sets the retention criteria. If cleanup is appropriate, select
+          <strong>Open in Tab&nbsp;1 (Art.&nbsp;5&nbsp;Retention Mode)</strong> to preview the edits.
+          <strong>Switch to Art.&nbsp;17 Mode</strong> clears the retention JQL and detectors.
+          Choose the scope for the new request before running another preview.
         </p>
       </div>
       <div class="card">
         <h3>4. Job Log &amp; Erasure Report</h3>
         <p>
-          Produces a JSON and CSV job report with a SHA-256 checksum, allowlist-sanitized
-          <code>scopeJql</code> (free of raw search terms and user IDs), structured error codes (no
-          raw Jira error prose), and skipped custom-field IDs after each live redaction run, keeping
-          up to 20 session reports available across consecutive batches. Persists a fail-closed
-          write-ahead <code>in_progress</code> record before the first Jira mutation (aborting with
-          0 Jira writes if storage is unavailable) and stores per-job summaries in Atlassian Forge
-          Storage (per-job keys <code>gdpr:job:*</code>: job UUID, UTC timestamp, status including
-          <code>completed_with_errors</code> and <code>skipped</code>, mode, optional case reference,
-          operator <code>accountId</code>, modified/pending/skipped/skipped-field counts, error count,
-          completion/truncation flags, and full SHA-256 checksum); the UI and CSV export display at
-          most the 100 most recent entries while older keys beyond 100 are pruned best-effort in
-          bounded time-limited passes. The Job Log includes full CSV export and remains readable to
-          Jira Administrators even if a license expires, while the app remains installed.
+          Save each redaction report before reloading Jira. The JSON contains the results,
+          field counts and a&nbsp;<a href="./security.html#checksum">SHA-256 checksum</a>.
+          The CSV summarizes the run. The app keeps up to 20&nbsp;reports in the current
+          session. The Job Log and its CSV show up to 100&nbsp;recent summaries.
+          A&nbsp;new run can remove older entries when time permits. Reading the log and
+          exporting data leave the stored records unchanged.
+        </p>
+        <p>
+          To return the installation's stored data, pause writes and use
+          <a href="./support.html#stored-data"><strong>Export stored data (JSON)</strong></a>
+          in Tab&nbsp;4. The export includes older records still available through Forge.
+          Jira administrators retain read and export access after license expiry while
+          Atlassian allows the installed app to run.
         </p>
       </div>
     </div>
@@ -121,20 +109,18 @@
     <h2>Known Limitations</h2>
     <div class="callout callout--warn">
       <p>
-        <strong>Jira Cloud API boundaries:</strong> This app is a technical helper for Jira
-        Administrators and does not by itself guarantee GDPR compliance. Review these platform limits
-        before relying on a run for erasure:
+        The app helps administrators review and redact Jira content. It cannot guarantee
+        GDPR compliance. Check the following limits before treating a&nbsp;request as complete.
       </p>
       <ul>
         <li>
           <strong>Issue history (changelog) is immutable:</strong> Jira Cloud REST API v3 does not
-          allow apps to edit or delete historical <code>changelog</code> entries. Updating any issue
-          field (such as Summary, Description, or a custom field) automatically leaves its previous
-          value in Jira issue History. The app automatically flags every issue with field redactions
-          (<code>changelog_created_by_redaction</code>) and inspects up to 100 existing changelog
+          allow apps to edit or delete historical <code>changelog</code> entries. Updating an issue
+          field can leave its previous value in Jira issue history. The app flags every issue with field redactions
+          (<code>changelog_created_by_redaction</code>) and inspects up to 100&nbsp;existing changelog
           entries per issue (<code>changelog_immutable</code>, <code>changelog_truncated</code>,
-          <code>changelog_unavailable</code>) so an admin can clone or delete the issue manually when
-          strict history erasure is required.
+          <code>changelog_unavailable</code>). Review any remaining history under your retention
+          and access policies.
         </li>
         <li>
           <strong>Binary attachments and URL custom fields are not edited in place:</strong> PDFs,
@@ -151,21 +137,14 @@
           security levels, and comments visible to the executing administrator. Worklogs are not scanned.
         </li>
         <li>
-          <strong>DSAR discovery scope &amp; excerpt-index boundaries:</strong> DSAR export produces
-          a discovery index with short context excerpts (not a complete verbatim Art. 15(3) copy)
-          and includes a CSV <code>WARNING_PRIVACY_REVIEW</code> row reminding admins to inspect
-          source tickets for JSM internal notes or third-party personal data before release. When
-          searching by literal names or phrases without an Atlassian <code>Account ID</code> (or
-          when exact-email user lookup does not resolve a user), Jira JQL discovery relies on Jira's
-          full-text index (<code>text ~</code>). Even with an Account ID, Jira JQL discovery queries
-          Reporter, Assignee, Creator, Watcher, and <code>@mentions</code>, and does not query
-          Request participants, user-picker custom fields, comment-author-only tickets, historical
-          changelog-only roles, binary attachment contents, or worklogs (Extra JQL narrows scope
-          via <code>AND</code> rather than broadening discovery). Because of these structural Jira
-          boundaries, DSAR exports emit <code>DISCOVERY_SCOPE_LIMITED</code> in
-          <code>coverageGaps</code>, set <code>complete: false</code> (while exposing
-          <code>batchComplete</code> for batch-level execution health), and include a CSV
-          <code>WARNING_DISCOVERY_SCOPE</code> row.
+          <strong>DSAR discovery.</strong> The index alone cannot provide a&nbsp;complete copy
+          under Article&nbsp;15(3). Without a&nbsp;supplied or resolved Account ID, discovery
+          relies on Jira's full-text index (<code>text ~</code>). An Account ID adds Reporter,
+          Assignee, Creator, Watcher and <code>@mentions</code> searches. Jira can still miss
+          issues linked to the person only through request participants, user-picker custom
+          fields, attachment filenames, comment authorship or past roles. Extra JQL narrows
+          the scope. Check <a href="./support.html#dsar-coverage">coverage gaps</a> and review
+          source issues for internal notes or other people's data before release.
         </li>
         <li>
           <strong>ADF cross-node spans, card metadata &amp; numeric URL detectors:</strong> Phrases
@@ -179,46 +158,57 @@
           instead of breaking numeric URL IDs automatically.
         </li>
         <li>
-          <strong>Per-run batch and coverage limits:</strong> Up to 50 issues per run (1-50
-          configurable in redaction with default 10 recommended to stay within Forge's 25-second
-          synchronous limit, 1-50 in DSAR export with default 25, and 1-50 in aged-issues scan with
-          default 40), up to 25 editable text custom fields (prioritizing project-scoped fields for
-          selected Project keys or positive JQL project filters, then <code>textarea</code> and
-          <code>textfield</code>, reporting skipped counts and names in the preview, skipped counts
-          and up to 100 skipped field IDs in the Erasure Job Report JSON and post-execution warning
-          banner, and skipped field counts in the Job Log), up to 15 URL custom fields (reporting
-          <code>urlCustomFieldsSkipped</code> and up to 100 skipped IDs in the report JSON, and
-          counts in the Job Log), up to 200 comments per issue (flagging
-          <code>comments_truncated</code> / <code>comments_unavailable</code>), up to 100 changelog
-          entries per issue, watcher lists subject to Jira "View Voters and Watchers" permission
-          (flagging <code>watchers_partial</code> or <code>watchers_unavailable</code>), up to 3
-          email addresses per DSAR run resolved via exact-match Jira user lookup, and up to 20
-          literal search terms (one per line, minimum 3 characters each). Literal matching searches
-          exact entered forms (enter grammatical inflections such as Polish declensions like
-          <code>Kowalskiego</code> or <code>Kowalska</code> as separate lines); whole-word matching
-          applies to local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's
-          full-text tokenization. Visible encoded URL decoding applies to URL tokens starting with
-          <code>http://</code>, <code>https://</code>, <code>mailto:</code>, <code>tel:</code>, or
-          <code>www.</code> (bare scheme-less domains such as
-          <code>example.com/?email=jan%40firma.pl</code> are not decoded as URL tokens). Any known
-          coverage or discovery-scope limitation sets DSAR <code>complete: false</code>.
+          <strong>Field coverage.</strong> The app requests all supported text and URL custom
+          fields Jira identifies. The counts show how many fields the app requested.
+          Each issue's field context, permissions and Jira response determine which values
+          the app can inspect. <a href="./support.html#custom-fields">Check the field counts
+          and review URL matches manually</a>.
+        </li>
+        <li>
+          <strong>Batch limits.</strong> Each batch covers up to 50&nbsp;issues. See
+          <a href="./support.html#batches">how to continue an incomplete batch</a>.
+          The app checks up to 200&nbsp;comments and 100&nbsp;history entries per issue.
+          Access to watchers depends on Jira's View Voters and Watchers permission.
+          Look for <code>comments_truncated</code>, <code>comments_unavailable</code>,
+          <code>watchers_partial</code> and <code>watchers_unavailable</code> in your results.
         </li>
       </ul>
     </div>
 
-    <h2>How to Use</h2>
+    <h2 id="how-to">How to preview and redact text</h2>
     <ol>
-      <li>Open <strong>Apps -&gt; GDPR Erase &amp; DSAR for Jira</strong> (or <strong>Jira Settings -&gt; Apps -&gt; Manage apps -&gt; Configure</strong>). Visible only to users holding Jira <code>ADMINISTER</code> permission.</li>
-      <li>Enter literal search terms (one per line), optional built-in detectors, an Account ID, project keys, or an Extra JQL filter.</li>
-      <li>Run the read-only <strong>Dry-Run Preview</strong> and inspect matched field previews, comment previews (including JSM internal/public labels), and Manual Review Flags.</li>
-      <li>When the scope is verified, type <code>ERASE</code> to apply redactions strictly to the previewed issues, then copy and archive the JSON or CSV job report externally if long-term records are required.</li>
+      <li>
+        In Jira, open <strong>Apps</strong> and select <strong>GDPR Erase &amp; DSAR for Jira</strong>.
+        You need the global <code>ADMINISTER</code> permission. For the configuration page, use
+        <strong>App settings</strong> in the app's actions menu. Site and organization administrators
+        can also open <strong>Connected apps</strong> in
+        <a href="https://support.atlassian.com/organization-administration/docs/managing-an-installed-app/">Atlassian Administration</a>
+        and select <strong>Configure</strong> for the enabled app.
+      </li>
+      <li>
+        In <strong>Tab&nbsp;1</strong>, enter literal search terms, one per line. Select any
+        detectors you need and narrow the scope with project keys or Extra JQL.
+        If you use <strong>Case Ref</strong>, enter a&nbsp;<a href="./support.html#case-ref">non-personal code</a> before the preview.
+      </li>
+      <li>
+        Click <strong>Run Read-Only Dry-Run Preview</strong>. Check the matched fields,
+        comment snippets, JSM internal or public labels and manual review flags. Stop here
+        if you only need a&nbsp;preview.
+        Any edit to Case Ref clears the preview and confirmation. Run the preview again after an edit.
+      </li>
+      <li>
+        When you have verified the scope and backed up your data, type <code>ERASE</code>
+        in uppercase without spaces. Click <strong>Execute Redaction &amp; Generate Report</strong>.
+        Save the JSON report and check pending, skipped and failed issues. Verify the changes
+        in Jira before retrying an interrupted run.
+      </li>
     </ol>
 
     <h2>Documentation &amp; Legal Pages</h2>
     <ul>
-      <li><a href="./privacy.html">Privacy Policy</a> - GDPR roles, Atlassian Marketplace Art. 14 notice, exact Forge Storage fields, Jira scopes, uninstall lifecycle, and support data handling.</li>
+      <li><a href="./privacy.html">Privacy Policy</a> - GDPR roles, Atlassian Marketplace Art.&nbsp;14&nbsp;notice, exact Forge Storage fields, Jira scopes, uninstall lifecycle, and support data handling.</li>
       <li><a href="./security.html">Security &amp; Technical Overview</a> - Forge execution boundaries, permissions, fail-closed JSM handling, SHA-256 verification recipe, limits, and vulnerability reporting.</li>
-      <li><a href="./terms.html">Terms of Service (EULA)</a> - B2B license scope (including the free 1-10 user tier), customer responsibilities, liability terms, and governing law.</li>
+      <li><a href="./terms.html">Terms of Service (EULA)</a> - B2B license scope (including the free 1-10&nbsp;user tier), customer responsibilities, liability terms, and governing law.</li>
       <li><a href="./support.html">Support &amp; FAQ</a> - contact email, business hours, supported PII detectors, manual-review flags, and JQL batching/pagination guide.</li>
     </ul>
   </main>

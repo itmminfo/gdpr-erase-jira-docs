@@ -35,8 +35,12 @@
       <p>
         <strong>Support Email:</strong> <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a><br />
         <strong>Business Hours:</strong> Monday to Friday, 08:00-16:00 <code>Europe/Warsaw</code> (excluding Polish public holidays)<br />
-        <strong>Target Response Time:</strong> Within 2 business days<br />
-        Please do not attach real customer personal data, production ticket exports, or secrets to support emails.
+        <strong>First response.</strong> We reply within <strong>24&nbsp;hours</strong> to requests
+        Atlassian identifies as critical, including on weekends and holidays. For other requests,
+        we aim to reply within 2&nbsp;business days and must respond within 5&nbsp;business days.
+        These times apply to the first reply. Resolution may take longer.<br />
+        Use synthetic examples only. Keep customer records, production exports and secrets out of
+        support emails. See <a href="./privacy.html#contacts">where ITMM handles support email</a>.
       </p>
     </div>
 
@@ -48,71 +52,145 @@
       The <code>jira:globalPage</code> module sets <code>displayConditions: { isAdmin: true }</code>,
       and every backend resolver checks <code>ADMINISTER</code> explicitly via <code>asUser()</code>.
     </p>
+    <p>
+      In Jira, open <strong>Apps</strong> and select <strong>GDPR Erase &amp; DSAR for Jira</strong>.
+      To open the configuration page, select <strong>App settings</strong> from the app's actions
+      menu. If <strong>Manage apps</strong> directs you to Atlassian Administration, site or
+      organization administrators can follow
+      <a href="https://support.atlassian.com/organization-administration/docs/managing-an-installed-app/">Atlassian's instructions</a>.
+      Under <strong>Apps</strong>, select <strong>Sites</strong>, choose the site and open
+      <strong>Connected apps</strong>. Select <strong>Configure</strong> from the enabled app's
+      actions menu. The Jira permission check still applies.
+    </p>
 
-    <h3>Does redacting a JSM internal note make it visible to customers?</h3>
+    <h3 id="case-ref">What can I&nbsp;enter in Case Ref?</h3>
+    <p>
+      Leave it blank or use a&nbsp;non-personal code such as <code>DPO-2026-041</code>.
+      Use at most 40&nbsp;characters, with at least one ASCII letter and one digit.
+      The only permitted punctuation is <code>._/#-</code>. The app trims surrounding
+      spaces and rejects common personal identifiers, including some embedded in longer
+      codes. Check the code yourself because validation cannot catch every identifier.
+      The reference appears in the report and the Job Log.
+    </p>
+
+    <h3>Why can't I&nbsp;execute a&nbsp;redaction after the preview?</h3>
+    <p>
+      Check that your preview is current and type exactly <code>ERASE</code> in uppercase,
+      without leading or trailing spaces. Adding, editing or removing <strong>Case Ref</strong>
+      clears both the preview and the confirmation. The server checks the normalized reference
+      against the signed preview. A&nbsp;preview expires after 24&nbsp;hours.
+      If an earlier preview omitted text or URL custom fields, the app rejects it before
+      writing to Jira. Run a&nbsp;new preview, review the results and type <code>ERASE</code> again.
+    </p>
+
+    <h3 id="custom-fields">Which custom fields does the app check?</h3>
+    <p>
+      Dry-Run Preview, DSAR and Retention Scan request all supported plain-text, rich-text
+      (ADF) and URL custom fields that Jira identifies. The two counts on each results screen
+      show text and URL fields in the request. A&nbsp;field can be in scope and still have no
+      value on a&nbsp;particular issue. Check the field context, Jira permissions and JQL
+      if you expected a&nbsp;match.
+    </p>
+    <p>
+      The app leaves URL custom fields unchanged. Check their matches in the manual review
+      list and in the DSAR CSV or JSON. If URL fields share a&nbsp;name, use the field ID
+      beside it to identify the right field. A&nbsp;link inside an editable description
+      or comment can still be redacted. Review the preview to see which text will change.
+      The JSON erasure report records <code>criteria.customFieldsScanned</code> and
+      <code>criteria.urlCustomFieldsScanned</code>. Older reports retain the counts
+      recorded at the time.
+    </p>
+
+    <h3 id="dsar-coverage">Why does a&nbsp;DSAR export show <code>complete: false</code>?</h3>
+    <p>
+      The export lists matches with excerpts from issues visible to the administrator.
+      Jira's text index can miss issues where the person appears only as a&nbsp;comment
+      author, request participant or former assignee. An Account ID adds role and mention
+      searches. Extra JQL only narrows the search. These limits produce
+      <code>DISCOVERY_SCOPE_LIMITED</code> and <code>complete: false</code>, even when
+      every issue in the batch was scanned.
+    </p>
+    <p>
+      Check <code>batchComplete</code> and <code>coverageGaps</code> separately.
+      If a&nbsp;user lookup failed, verify the Account ID before repeating the search.
+      Save each batch and inspect any omitted or shortened results directly in Jira.
+      Review source records for internal notes and other people's information before
+      sharing anything with the requester.
+    </p>
+
+    <h3>Does redacting a&nbsp;JSM internal note make it visible to customers?</h3>
     <p>
       The app is designed to preserve JSM internal-note privacy both before and after each comment write.
       Comments are fetched with <code>expand=properties</code>. In Jira Service Management projects
-      (<code>projectTypeKey === 'service_desk'</code>) or whenever a project's type cannot be confirmed,
+      (<code>projectTypeKey === 'service_desk'</code>) or whenever a&nbsp;project's type cannot be confirmed,
       the app verifies each comment's <code>jsdPublic</code> flag (or <code>sd.public.comment</code>
       property) and sends <code>sd.public.comment = { internal: !jsdPublic }</code> along with any
       existing role or group <code>visibility</code> restriction and <code>notifyUsers=false</code>.
-      <strong>Pre-write refusal:</strong> if a comment's visibility state cannot be confirmed before
+      <strong>Pre-write refusal:</strong> if a&nbsp;comment's visibility state cannot be confirmed before
       writing, the app fails closed with zero <code>PUT</code> requests and emits
       <code>jsm_visibility_unknown</code>. <strong>Post-write response check:</strong> if Jira returns
-      HTTP 200 after <code>PUT /comment</code> with contradictory <code>jsdPublic</code>,
+      HTTP&nbsp;200 after <code>PUT /comment</code> with contradictory <code>jsdPublic</code>,
       <code>sd.public.comment.internal</code>, or role/group <code>visibility</code>, the app treats
       the write as ambiguous (error code <code>COMMENT_VISIBILITY_MISMATCH</code>), keeps the 90-second
-      issue lease pinned, marks the issue pending, and raises a top-priority
+      issue lease pinned, marks the issue pending, and raises a&nbsp;top-priority
       <code>jsm_visibility_mismatch</code> alert instructing the Jira Administrator to immediately
       inspect and restore comment visibility in Jira / JSM.
     </p>
 
     <h3>What do the Manual Review Flags mean?</h3>
     <ul>
-      <li><code>changelog_created_by_redaction</code>: Updating an issue field leaves its previous value in immutable Jira issue History. Clone or delete the issue manually if strict GDPR history erasure is required.</li>
+      <li><code>changelog_created_by_redaction</code> warns that a&nbsp;field update can leave the previous value in Jira issue history. Check access and retention requirements before taking further action.</li>
       <li><code>changelog_immutable</code>: Existing Jira issue History already contains matching text and cannot be edited via Jira Cloud API.</li>
-      <li><code>summary_truncated</code>: A redacted Summary would have exceeded Jira's 255-character limit with the configured replacement token. Rather than deleting unrelated Summary text or splitting Unicode characters, the app substitutes a safe compact replacement token (such as <code>[X]</code>) that preserves all unrelated text within 255 characters (reflected directly in Dry-Run Preview), or skips the automatic Summary write for manual review if even a compact replacement cannot fit.</li>
+      <li><code>summary_truncated</code>: A&nbsp;redacted Summary would have exceeded Jira's 255-character limit with the configured replacement token. Rather than deleting unrelated Summary text or splitting Unicode characters, the app substitutes a&nbsp;safe compact replacement token (such as <code>[X]</code>) that preserves all unrelated text within 255&nbsp;characters (reflected directly in Dry-Run Preview), or skips the automatic Summary write for manual review if even a&nbsp;compact replacement cannot fit.</li>
       <li><code>attachment_filename</code> / <code>attachments_present</code>: Binary files (PDFs, images, documents) cannot be redacted in place. Inspect and remove them manually if needed.</li>
-      <li><code>url_custom_field</code>: A URL custom field matched target data and cannot be overwritten with plain placeholder text; clear or edit it manually.</li>
+      <li><code>url_custom_field</code> identifies a&nbsp;match in a&nbsp;URL custom field. Review the URL in Jira and edit or clear it manually if authorized.</li>
       <li><code>user_account_field</code>: The issue Reporter, Assignee, Creator, or Watcher matches the target user. Remove watchers manually or use Atlassian Admin account anonymization or deletion for user account records.</li>
-      <li><code>jsm_visibility_unknown</code>: Pre-write refusal - a comment in a JSM or unverified-type project had an unverified, non-boolean (e.g. <code>null</code> or string <code>"true"</code> / <code>"false"</code>), malformed non-array <code>properties</code>, or contradictory internal/public flag (<code>jsdPublic</code> vs <code>sd.public.comment</code>) and was skipped before sending any <code>PUT</code> to prevent accidental exposure to portal customers.</li>
-      <li><code>jsm_visibility_mismatch</code>: Urgent post-write alert - after sending <code>PUT /comment</code>, Jira's HTTP 200 response (or confirmatory <code>GET</code>) reported contradictory JSM internal/public status or role/group <code>visibility</code> (<code>COMMENT_VISIBILITY_MISMATCH</code>). The app keeps the 90-second lease pinned and marks the issue pending; immediately inspect the comment in Jira / JSM and verify portal visibility.</li>
-      <li><code>changed_since_preview</code>: An issue or comment was edited concurrently in Jira between Dry-Run Preview and execution (or before a service-managed fallback write), returned an incomplete or mismatched freshness snapshot (missing <code>id</code>, <code>updated</code>, or <code>body</code>), or changed comment visibility, so it was skipped to protect newer edits.</li>
-      <li><code>unapproved_item_since_preview</code>: A field or comment discovered during execution re-scan (for example after a transient <code>comments_unavailable</code> error or comment truncation during Dry-Run) was not part of the approved Dry-Run Preview and was skipped; re-run Dry-Run Preview to review and redact it.</li>
-      <li><code>concurrent_execution_locked</code>: Another concurrent redaction run held a temporary per-issue lock on this ticket, so it was skipped to prevent lost updates.</li>
+      <li><code>jsm_visibility_unknown</code>: Pre-write refusal - a&nbsp;comment in a&nbsp;JSM or unverified-type project had an unverified, non-boolean (e.g. <code>null</code> or string <code>"true"</code> / <code>"false"</code>), malformed non-array <code>properties</code>, or contradictory internal/public flag (<code>jsdPublic</code> vs <code>sd.public.comment</code>) and was skipped before sending any <code>PUT</code> to prevent accidental exposure to portal customers.</li>
+      <li><code>jsm_visibility_mismatch</code>: Urgent post-write alert - after sending <code>PUT /comment</code>, Jira's HTTP&nbsp;200 response (or confirmatory <code>GET</code>) reported contradictory JSM internal/public status or role/group <code>visibility</code> (<code>COMMENT_VISIBILITY_MISMATCH</code>). The app keeps the 90-second lease pinned and marks the issue pending; immediately inspect the comment in Jira / JSM and verify portal visibility.</li>
+      <li><code>changed_since_preview</code>: An issue or comment was edited concurrently in Jira between Dry-Run Preview and execution (or before a&nbsp;service-managed fallback write), returned an incomplete or mismatched freshness snapshot (missing <code>id</code>, <code>updated</code>, or <code>body</code>), or changed comment visibility, so it was skipped to protect newer edits.</li>
+      <li><code>unapproved_item_since_preview</code>: A&nbsp;field or comment discovered during execution re-scan (for example after a&nbsp;transient <code>comments_unavailable</code> error or comment truncation during Dry-Run) was not part of the approved Dry-Run Preview and was skipped; re-run Dry-Run Preview to review and redact it.</li>
+      <li><code>concurrent_execution_locked</code>: Another concurrent redaction run held a&nbsp;temporary per-issue lock on this ticket, so it was skipped to prevent lost updates.</li>
       <li><code>missing_since_preview</code> / <code>out_of_scope_since_preview</code>: An approved issue, field, or comment from Dry-Run Preview was deleted, became inaccessible, vanished during live execution re-scan, or no longer satisfied the retention age/status/project JQL scope, so it was skipped.</li>
       <li><code>no_longer_matches_since_preview</code>: An approved issue no longer contained editable matches during live execution and was skipped.</li>
-      <li><code>cross_node_match</code> / <code>adf_attribute_match</code> / <code>url_numeric_preset_match</code> / <code>url_ambiguous_plus_email</code> / <code>url_ambiguous_www_email</code>: A match spanned multiple ADF formatting marks/line breaks, appeared in preserved smart-card data or in the title or hidden parameters of a&nbsp;protected link, matched a numeric PII detector inside a URL/smart card (preserved instead of breaking numeric URL IDs), matched an email address after a literal <code>+</code> inside URL query parameters, or matched a schemeless <code>www.</code> token that is both a valid RFC 5322 email address and a plausible URL. Review and edit manually.</li>
-      <li><code>manual_review_flags_truncated</code>: More than 200 unique non-editable flags occurred in one preview batch or more than 500 verbose manual-review flags occurred in one Bridge response (hard ceiling; priority safety, coverage, and truncation warnings are preserved first, alongside a lossless per-issue <code>manualReviewSummary</code>); the exact omitted count is recorded in the response and Erasure Job Report.</li>
-      <li><code>custom_fields_cap_reached</code>: More than 25 editable text custom fields or 15 URL custom fields existed on the Jira site; skipped field counts and up to 100 skipped field IDs are recorded in the Erasure Job Report JSON, while skipped field counts are recorded in the Job Log so admins can inspect them manually.</li>
-      <li><code>comments_truncated</code> / <code>comments_unavailable</code> / <code>changelog_truncated</code> / <code>changelog_unavailable</code> / <code>watchers_unavailable</code> / <code>watchers_partial</code>: Coverage signals shown whenever an issue exceeds 200 comments, exceeds 100 changelog entries, returns an HTTP error, or Jira hides the watcher list under HTTP 200 (missing View Voters and Watchers permission). Any coverage signal marks DSAR <code>batchComplete: false</code> and <code>complete: false</code>.</li>
+      <li><code>cross_node_match</code> / <code>adf_attribute_match</code> / <code>url_numeric_preset_match</code> / <code>url_ambiguous_plus_email</code> / <code>url_ambiguous_www_email</code>: A&nbsp;match spanned multiple ADF formatting marks/line breaks, appeared in preserved smart-card data or in the title or hidden parameters of a&nbsp;protected link, matched a&nbsp;numeric PII detector inside a&nbsp;URL/smart card (preserved instead of breaking numeric URL IDs), matched an email address after a&nbsp;literal <code>+</code> inside URL query parameters, or matched a&nbsp;schemeless <code>www.</code> token that is both a&nbsp;valid RFC&nbsp;5322&nbsp;email address and a&nbsp;plausible URL. Review and edit manually.</li>
+      <li><code>manual_review_flags_truncated</code>: More than 200&nbsp;unique non-editable flags occurred in one preview batch or more than 500&nbsp;verbose manual-review flags occurred in one Bridge response (hard ceiling; priority safety, coverage, and truncation warnings are preserved first, alongside a&nbsp;lossless per-issue <code>manualReviewSummary</code>); the exact omitted count is recorded in the response and Erasure Job Report.</li>
+      <li><code>custom_fields_cap_reached</code> in an older report indicates that some custom fields were skipped. Run a&nbsp;fresh preview and compare the <a href="#custom-fields">field counts</a>.</li>
+      <li><code>comments_truncated</code> / <code>comments_unavailable</code> / <code>changelog_truncated</code> / <code>changelog_unavailable</code> / <code>watchers_unavailable</code> / <code>watchers_partial</code>: Coverage signals shown whenever an issue exceeds 200&nbsp;comments, exceeds 100&nbsp;changelog entries, returns an HTTP error, or Jira hides the watcher list under HTTP&nbsp;200 (missing View Voters and Watchers permission). Any coverage signal marks DSAR <code>batchComplete: false</code> and <code>complete: false</code>.</li>
     </ul>
 
-    <h3>What are the per-run limits, and how do I handle more than one batch?</h3>
+    <h3 id="batches">What are the per-run limits, and how do I&nbsp;handle more than one batch?</h3>
     <p>
-      To stay within Atlassian Forge's 25-second synchronous execution limit, each run scans up to:
+      Forge limits each <a href="https://developer.atlassian.com/platform/forge/limits-invocation/">interactive invocation</a>
+      to 25&nbsp;seconds. Reduce the batch size if you see repeated timeouts.
     </p>
     <ul>
-      <li><strong>Issues per run:</strong> 1-50 configurable in Art. 17 redaction (default 10 recommended for writes), 1-50 in Art. 15 DSAR export (default 25), and 1-50 in Art. 5 aged-issues scan (default 40).</li>
-      <li><strong>Fields and history per issue:</strong> standard fields (Summary, Description, Environment), up to 25 editable text custom fields (prioritizing project-scoped fields when Project keys or positive JQL project clauses are set, then <code>textarea</code> and <code>textfield</code>, reporting skipped counts and names in preview, skipped counts and up to 100 skipped field IDs in the Erasure Job Report JSON, and skipped counts in the Job Log), up to 15 URL custom fields (reporting any skipped URL fields), up to 200 comments per issue, and up to 100 changelog entries per issue.</li>
-      <li><strong>Search terms &amp; sorting:</strong> up to 20 literal terms per run (entered one per line, minimum 3 characters each; exact literal matching applies, so enter grammatical inflections such as Polish <code>Kowalskiego</code> or <code>Kowalska</code> on separate lines). Whole-word matching applies to local text scanning while Jira's JQL <code>text ~</code> prefilter uses Jira's full-text tokenization; DSAR resolves up to 3 email identifiers per run via exact-match Jira user search; visible encoded URL decoding covers URL tokens beginning with <code>http://</code>, <code>https://</code>, <code>mailto:</code>, <code>tel:</code>, or <code>www.</code> (not bare scheme-less domains). Any custom <code>ORDER BY</code> in Extra JQL is restricted to stable immutable fields (<code>created</code>, <code>resolved</code>, <code>key</code>, <code>id</code>) with a deterministic <code>key</code> tiebreaker so pagination never skips edited tickets.</li>
+      <li>Choose 1 to 50&nbsp;issues per batch. The defaults are 10 for redaction,
+        25 for DSAR and 40 for retention.</li>
+      <li>Each scan checks Summary, Description, Environment, <a href="#custom-fields">supported custom fields</a>,
+        up to 200&nbsp;comments and up to 100&nbsp;history entries per issue.</li>
+      <li>Enter up to 20&nbsp;literal terms, one per line, with at least 3&nbsp;characters each.
+        Enter inflections separately, for example <code>Kowalskiego</code> and <code>Kowalska</code>.
+        Whole-word matching applies during local scanning. Jira uses its own tokenization
+        for <code>text ~</code>. DSAR looks up at most 3&nbsp;email addresses per run and requires
+        an exact case-insensitive match.</li>
+      <li>To sort in Extra JQL, use <code>ORDER BY</code> with <code>created</code>,
+        <code>resolved</code>, <code>key</code> or <code>id</code>. If neither <code>key</code>
+        nor <code>id</code> appears, the app adds <code>key</code> to break ties.</li>
     </ul>
     <p>
-      In <strong>Tab 1 (Art. 17 / Art. 5 Redaction)</strong>, whenever a Dry-Run Preview finds
-      editable matches and also reports truncation or reaches Forge's 25-second budget,
-      <strong>execute the current Dry-Run Preview first (Step 2)</strong> before scanning remaining
-      unscanned issues or advancing to the next batch. After execution finishes, the app keeps any
-      remaining pending/unscanned issue keys queued and preserves the outer page cursor
-      (<code>continuationPageToken</code>) so you can scan the remaining issues from that page and
-      then advance via <strong>Preview Next Batch</strong> (or <strong>Run Fresh Dry-Run Preview for
-      Remaining Matches</strong> when literal terms or an Account ID prefilter are active). In
-      read-only <strong>Tab 2 (DSAR)</strong> and <strong>Tab 3 (Retention)</strong>, first scan any
-      remaining pending/unscanned issues from the current page and then click <strong>Scan Next
-      Batch</strong> over immutable <code>created DESC, key DESC</code> or
-      <code>resolved ASC, key ASC</code> ordering, or narrow your scope using Project keys or the
-      <strong>Extra JQL filter</strong> field (for example:
-      <code>created &gt;= "2025-01-01" AND created &lt; "2025-07-01"</code>).
+      In <strong>Tab&nbsp;1</strong>, a&nbsp;partial preview with editable matches holds the remaining
+      issues in a&nbsp;queue. If the proposed changes are authorized, review and execute the
+      current batch first. Check the report for pending issues and run a&nbsp;fresh preview of those
+      issues before advancing. Then choose <strong>Preview Next Batch</strong> or
+      <strong>Run Fresh Dry-Run Preview for Remaining Matches</strong> as prompted.
+      For a&nbsp;read-only review, narrow the scope by project or date and run a&nbsp;new preview
+      without executing any edits.
+    </p>
+    <p>
+      In <strong>Tab&nbsp;2 (DSAR)</strong> and <strong>Tab&nbsp;3 (Retention)</strong>, save the current
+      results. Scan any remaining issues on that page before selecting <strong>Scan Next Batch</strong>.
+      You can also split the search by project or date with <strong>Extra JQL filter</strong>,
+      for example <code>created &gt;= "2025-01-01" AND created &lt; "2025-07-01"</code>.
     </p>
 
     <p>
@@ -125,30 +203,63 @@
       Keep the matching age condition in <strong>Tab&nbsp;1</strong>, for example
       <code>resolved &lt;= -365d</code> for 365&nbsp;days. To change the age, run the retention scan
       again and open its results in <strong>Tab&nbsp;1</strong>.
+      To return to an individual request, click <strong>Switch to Art.&nbsp;17 Mode</strong>.
+      The app clears the retention JQL, selected detectors and old retention messages.
+      It also clears search terms, Account ID and Case Ref and resets the batch size to 10.
+      Check the project scope and enter the new search terms before running another preview.
     </p>
 
-    <h3>Which built-in PII detectors are included?</h3>
+    <h3 id="detectors">Which built-in PII detectors are included?</h3>
+    <p>
+      Check the <a href="./terms.html#excluded-data">excluded data</a> before selecting projects.
+      Use only synthetic examples for government IDs and payment cards. Turning off
+      a&nbsp;detector does not stop the app reading the underlying text.
+    </p>
     <ul>
       <li>Email addresses (Unicode-aware local parts)</li>
       <li>Phone numbers (compact E.164 such as <code>+48600123456</code>, <code>00</code>-prefixed international, formatted international, parenthesized area codes, separated EU/US local formats such as <code>600 123 456</code>, <code>22 123 45 67</code>, <code>06 12 34 56 78</code>, <code>555-123-4567</code>, and phone-cue-labeled numbers such as <code>Tel: 600123456</code>, <code>Contact number 600 123 456</code>, or <code>call back number 555-123-4567</code>; rejects ISO/EU dates, IPv4 addresses, dotted version strings, invoice/reference IDs like <code>INV-2025-001-0042</code>, labeled non-phone IDs like <code>REGON 123 456 785</code>, and bare unlabeled 9-digit numbers to avoid false positives on order/reference numbers)</li>
-      <li>IBAN bank account numbers (89 ISO 13616 registry country lengths and ISO 7064 MOD-97 checksum validation, supporting compact, 4-char grouped, and non-4-char printed SWIFT formats such as Burundi <code>BI42 10000 10001 00003320451 81</code>, plus recovery when followed by short words)</li>
-      <li>Polish PESEL (11 digits with checksum and calendar date validation)</li>
-      <li>Polish NIP / PL VAT (10 digits with checksum validation)</li>
+      <li>IBAN bank account numbers (89&nbsp;ISO&nbsp;13616 registry country lengths and ISO&nbsp;7064 MOD-97 checksum validation, supporting compact, 4-char grouped, and non-4-char printed SWIFT formats such as Burundi <code>BI42 10000 10001 00003320451 81</code>, plus recovery when followed by short words)</li>
+      <li>Polish PESEL (11&nbsp;digits with checksum and calendar date validation)</li>
+      <li>Polish NIP / PL VAT (10&nbsp;digits with checksum validation)</li>
       <li>US Social Security Number (<code>XXX-XX-XXXX</code>)</li>
-      <li>Payment card numbers (13-19 digits, Luhn checksum validation)</li>
+      <li>Payment card numbers (13-19&nbsp;digits, Luhn checksum validation)</li>
     </ul>
 
     <h3>How long are Job Log entries kept, and what happens if my license expires?</h3>
     <p>
-      The Job Log UI and CSV export display at most the 100 most recent live redaction runs
-      (per-job keys <code>gdpr:job:*</code> in Atlassian Forge Key-Value Storage). Physical deletion
-      of older per-job keys beyond entry 100 runs best-effort in bounded, time-limited passes (up to
-      25 deletes per pass when sufficient execution budget remains), so entries beyond 100 may
-      temporarily remain in Forge Storage until a subsequent Job Log read or run finishes pruning.
-      Use the <strong>Export Job Log CSV (Full SHA-256)</strong> button in Tab 4 or copy the JSON/CSV
-      report after each run for long-term archives. If a Marketplace license expires, Tab 4 remains
-      accessible in read-only mode to Jira Administrators while the app remains installed so past
-      compliance records stay available.
+      The Job Log and CSV export show up to 100&nbsp;recent redaction runs. Reading the log or
+      exporting data does not delete records. When saving a&nbsp;run summary, the app may remove
+      up to 25&nbsp;older per-job keys and trim the legacy list if time permits. After license
+      expiry, Jira administrators can still read the log and use both exports in Tab&nbsp;4
+      while Atlassian allows the installed app to run. Suspension or deactivation can prevent access.
+    </p>
+    <p>
+      Use <strong>Export Job Log CSV (Full SHA-256)</strong> in Tab&nbsp;4 or copy the JSON/CSV
+      report after each run if you need to archive it.
+    </p>
+
+    <h3 id="stored-data">How do I&nbsp;return stored app data before uninstalling?</h3>
+    <ol>
+      <li>Confirm the installation and the authorized recipient. Ask all administrators to
+        pause writes and wait for any active runs to finish.</li>
+      <li>As a&nbsp;Jira administrator with <code>ADMINISTER</code>, open <strong>4. Job Log</strong>
+        and select <strong>Export stored data (JSON)</strong>. This reads the
+        <a href="./privacy.html#stored-data">stored records available to the app</a>,
+        including older jobs beyond the CSV limit. The export can contain account IDs,
+        case references and issue keys from across the installation.</li>
+      <li>Wait for both passes to complete. Save the single line of JSON in a&nbsp;protected
+        UTF-8 file without a&nbsp;byte order mark or trailing newline. Reopen it and compare
+        the byte count and SHA-256 with the values on screen. Check the records against
+        your inventory. Use the agreed secure channel, verify
+        receipt and follow the agreed retention rules. Keep this file out of support email.</li>
+    </ol>
+    <p>
+      The two passes cannot freeze storage. Records may expire or appear late. If the export
+      fails or records are missing, keep writes paused, check the installation and try again.
+      Contact support if the discrepancy persists. Hold off on uninstalling until the agreed
+      return is complete. An export cannot recover records already removed or confirm deletion
+      of provider backups. Reinstalling creates separate storage.
+      See the <a href="./privacy.html#retention">retention and recovery limits</a>.
     </p>
   </main>
 

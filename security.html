@@ -6,7 +6,6 @@
   <title>Security &amp; Technical Overview - GDPR Erase &amp; DSAR for Jira</title>
   <link rel="icon" type="image/svg+xml" href="./app-icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
-  <style>code { overflow-wrap: anywhere; }</style>
 </head>
 <body>
   <header class="topbar">
@@ -39,10 +38,24 @@
     <ul>
       <li><code>manifest.yml</code> declares no <code>external</code> fetch permissions and no <code>remotes</code>.</li>
       <li>ITMM operates no external backend servers or databases for this app.</li>
-      <li>App source code contains no <code>console.*</code> logging of issue text, comments, or search terms.</li>
+      <li>
+        The app avoids writing issue text, comments and search terms to diagnostic logs.
+        Atlassian manages platform logs separately. The administrator's Job Log stores
+        end-user data in Forge, including the operator's <code>accountId</code> and optional
+        Case Ref. A&nbsp;temporary lock links an issue key to a&nbsp;job ID. See the
+        <a href="./privacy.html#residency">storage and data residency details</a>.
+      </li>
     </ul>
 
-    <h2>2. Access Control &amp; Accountability</h2>
+    <p>
+      <strong>Check the scope before running the app.</strong> Even a&nbsp;read-only search processes
+      Jira content. Filters for individual patterns do not prevent access to other text in the
+      selected records. Keep <a href="./terms.html#excluded-data">excluded data</a> outside the
+      scope. Use synthetic data for government ID and payment card tests. See
+      <a href="./privacy.html#roles">ITMM's role and processing terms</a>.
+    </p>
+
+    <h2 id="approval">2. Access Control &amp; Accountability</h2>
     <ul>
       <li>
         <strong>Jira admins only (UI + backend):</strong> The <code>jira:globalPage</code> module uses
@@ -50,8 +63,9 @@
         Jira navigation. In addition, the initialization resolver (<code>getMeta</code>) and every
         backend data resolver explicitly verify
         <code>GET /rest/api/3/mypermissions?permissions=ADMINISTER</code> via <code>asUser()</code>
-        (requiring strict boolean <code>havePermission === true</code>); non-administrators see a
-        permission notice and cannot invoke scans, exports, redactions, or Job Log reads.
+        (requiring strict boolean <code>havePermission === true</code>). Jira may block direct
+        access before the app loads. If the permission check fails, the app denies access
+        to scans, exports, redactions and the Job Log.
       </li>
       <li>
         <strong><code>asUser()</code> context:</strong> All Jira Cloud REST API v3 requests run as
@@ -59,60 +73,61 @@
         issue field edits are attributed to that administrator in Jira issue History.
       </li>
       <li>
-        <strong>Bound Dry-Run Preview &amp; <code>ERASE</code> confirmation:</strong> Dry-Run previews,
-        DSAR scans, and aged-issues scans make no changes to Jira content (the first Dry-Run on a
-        fresh installation initializes a random 256-bit per-installation HMAC secret in encrypted
-        Forge secret storage). Live redaction requires typing
-        <code>ERASE</code>, resolving and verifying the executing administrator's Atlassian
+        <strong>Dry-Run Preview and confirmation.</strong> Previews, DSAR scans and aged-issues
+        scans leave Jira content unchanged. The first preview on a&nbsp;fresh installation initializes
+        a&nbsp;random 256-bit HMAC key in encrypted Forge storage. To execute a&nbsp;redaction, type
+        <code>ERASE</code> in uppercase, without leading or trailing spaces. Both the form and
+        the server require this exact value. The server verifies the administrator's Atlassian
         <code>accountId</code> before HMAC signing and verification (preferring Forge's trusted
         <code>context.accountId</code>, falling back to <code>/rest/api/3/myself</code> when absent,
-        and aborting before HMAC verification and token claim if unverifiable), AND passing the
+        and stopping before verification and token claim if it cannot establish identity).
+        Execution also requires the
         server-keyed HMAC-SHA256 <code>previewToken</code>
-        (keyed with a per-installation 256-bit secret read fresh from Forge encrypted secret storage,
+        (keyed with a&nbsp;per-installation 256-bit secret read fresh from Forge encrypted secret storage,
         <code>gdpr:preview-hmac-key:v1</code>, with no cross-tenant in-process cache) together with
         the signed <code>previewNonce</code> and approved <code>{ issueKey, updated }</code> snapshot
-        returned by the preceding Dry-Run Preview. The HMAC binds all scan parameters, the executing
-        operator, pinned custom field and URL field IDs, approved issue versions, per-issue approved
+        returned by the preceding Dry-Run Preview. The HMAC binds all scan parameters,
+        the normalized Case Ref, the executing operator, pinned custom field and URL field IDs,
+        approved issue versions, per-issue approved
         field IDs and source content digests, comment IDs, and comment snapshot versions, source body
         digests, and visibility (<code>approvedPlans</code>),
         scanned counts, truncation/approximate-total metadata, carried non-editable flags (with
-        omitted-flag counts), and a 24-hour expiration (transparently compressed as <code>v2.z.</code>
-        above 64 KB plain base64url and bounded against the full UTF-8 <code>executeErasure</code>
-        request envelope to stay comfortably below Forge Bridge's 500 KB invoke request limit, with
-        HMAC authenticated strictly before any inflation and a 4 MB decompressed ceiling).
+        omitted-flag counts), and a&nbsp;24-hour expiration (transparently compressed as <code>v2.z.</code>
+        above 64&nbsp;KB plain base64url and bounded against the full UTF-8 <code>executeErasure</code>
+        request envelope to stay comfortably below Forge Bridge's 500&nbsp;KB invoke request limit, with
+        HMAC authenticated strictly before any inflation and a&nbsp;4&nbsp;MB decompressed ceiling).
         For Art.&nbsp;5 cleanup, the token also binds <code>olderThanDays</code> (a&nbsp;whole number
         from 1 to 3650). The server checks that the retention filter matches the selected age
         and adds its own <code>resolved &lt;= -Nd</code> condition to every search, including
         resumed previews and the check of approved issues before writing.
         Approved plans are checked in both directions during execution re-scan: any field or comment
-        recovered only during execution re-scan (for example after a transient
+        recovered only during execution re-scan (for example after a&nbsp;transient
         <code>comments_unavailable</code> error or comment truncation during Dry-Run) is skipped and
         flagged (<code>unapproved_item_since_preview</code>), and any approved field or comment that
         disappeared or no longer matched during re-scan is explicitly flagged
         (<code>missing_since_preview</code> / <code>no_longer_matches_since_preview</code>) and
-        recorded in <code>skippedIssueKeys</code> (while malformed HTTP 200 comment list payloads
+        recorded in <code>skippedIssueKeys</code> (while malformed HTTP&nbsp;200 comment list payloads
         fail closed as <code>comments_unavailable</code> and mark the run <code>partial</code>).
         If the app cannot verify comments during the execution scan, the issue remains pending
         and the report shows <code>partial</code>, even if the issue changed after preview.
         Verified preview tokens are claimed atomically
         as single-use locks in Forge KVS (<code>gdpr:preview-used:*</code> with
         <code>keyPolicy: 'FAIL_IF_EXISTS'</code> and 25-hour TTL; physical deletion by Forge KVS is
-        asynchronous and may take up to 48 hours after expiry) to prevent cross-container replay,
-        and are never released once any write succeeded or returned an ambiguous outcome (even if a
-        later issue encounters an authentication error).
-        Before each issue mutation, the app acquires a 90-second per-issue Custom Entity Store lease
+        asynchronous and may take up to 48&nbsp;hours after expiry) to prevent cross-container replay,
+        and are never released once any write succeeded or returned an ambiguous outcome (even if a&nbsp;later issue encounters an authentication error).
+        Before each issue mutation, the app acquires a&nbsp;90-second per-issue Custom Entity Store lease
         (<code>issue-lease</code> key <code>gdpr:issue-lock:*</code> storing
         <code>{ leaseId, attemptId, lockedAt, expiresAt }</code>): initial acquisition uses atomic
         <code>FAIL_IF_EXISTS</code>, expired-lease takeover uses an atomic conditional
         <code>kvs.transact().set()</code> checking exact previous <code>attemptId</code> and
         <code>expiresAt &lt; now</code> (failing closed rather than issuing unconditional overwrites
-        if transactions are unavailable, so asynchronous TTL deletion racing a concurrent acquirer
+        if transactions are unavailable, so asynchronous TTL deletion racing a&nbsp;concurrent acquirer
         cannot produce two lease owners), and ownership-checked release uses an atomic conditional
-        <code>kvs.transact().delete()</code> verifying <code>leaseId</code> and a 5-second
+        <code>kvs.transact().delete()</code> verifying <code>leaseId</code> and a&nbsp;5-second
         near-expiry safety margin. The app re-verifies non-empty <code>fields.updated</code> (with
         response key and structure validation) immediately before the first PUT (failing closed if
         missing, malformed, or changed), re-verifies issue version and approved field digests before
-        any service-managed <code>overrideEditableFlag</code> or per-field HTTP 400 fallback PUT,
+        any service-managed <code>overrideEditableFlag</code> or per-field HTTP&nbsp;400 fallback PUT,
         and re-verifies each comment's matching <code>id</code>, non-empty <code>updated</code>
         timestamp, structurally validated ADF <code>body</code> (top-level block nodes, allowlisted
         node/mark types, parent-child nesting rules, non-empty container cardinality, strict
@@ -121,18 +136,20 @@
         <code>link.attrs.href</code>) matching the approved source digest, JSM visibility, and role/group
         visibility via <code>GET /comment/{id}?expand=properties</code> immediately before each
         <code>PUT /comment</code> and any <code>overrideEditableFlag</code> fallback (failing closed
-        with zero PUTs if HTTP 200 omits <code>body</code>, mismatches <code>id</code>, or returns an
-        invalid/incomplete snapshot; a narrow race window between GET and PUT
-        remains because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing any
-        scan parameter invalidates the preview, execution is restricted strictly to
+        with zero PUTs if HTTP&nbsp;200 omits <code>body</code>, mismatches <code>id</code>, or returns an
+        invalid/incomplete snapshot; a&nbsp;narrow race window between GET and PUT
+        remains because Jira Cloud's comment PUT API does not support <code>If-Match</code>). Changing
+        a&nbsp;scan parameter or adding, editing or removing Case Ref clears the preview and
+        confirmation. The server trims spaces around the reference before signing and rejects
+        a&nbsp;different normalized reference at execution. Review a&nbsp;new
+        preview and type <code>ERASE</code> again. Execution is restricted strictly to
         <code>key IN (...)</code> combined with any active project/retention/Extra JQL scope (falling
         back per-key with the same scope predicates if an approved issue was deleted), response
-        manual-review flag lists enforce a hard 500-flag ceiling (preserving priority safety/coverage
-        flags first, paired with a lossless per-issue <code>manualReviewSummary</code> embedded in
+        manual-review flag lists enforce a&nbsp;hard 500-flag ceiling (preserving priority safety/coverage
+        flags first, paired with a&nbsp;lossless per-issue <code>manualReviewSummary</code> embedded in
         both the response and the SHA-256-checksummed archival Erasure Job Report JSON, plus exact
         <code>omittedManualReviewFlagsCount</code>) to stay well below Forge Bridge's
-        5 MB invoke response limit, and issues or items that were modified concurrently, missing a
-        version timestamp, not present in the approved preview, locked, deleted, fell out of retention
+        5&nbsp;MB invoke response limit, and issues or items that were modified concurrently, missing a&nbsp;version timestamp, not present in the approved preview, locked, deleted, fell out of retention
         scope, or no longer match are skipped with explicit flags (<code>changed_since_preview</code>,
         <code>unapproved_item_since_preview</code>, <code>concurrent_execution_locked</code>,
         <code>out_of_scope_since_preview</code>,
@@ -141,9 +158,10 @@
       <li>
         <strong>Server-side licensing &amp; read-only Job Log:</strong> Paid-via-Atlassian license
         checks run server-side using trusted Forge runtime context (fail-closed in production).
-        The Job Log (Tab 4) remains accessible in read-only mode to Jira Administrators even if a
-        license expires, while the app remains installed, so historical accountability records are
-        never locked away.
+        After license expiry, Jira administrators can still access the Job Log, its CSV
+        and the stored data export in Tab&nbsp;4 while Atlassian allows the installed app to run.
+        Complete any agreed return before uninstalling.
+        Reinstallation creates <a href="./privacy.html#retention">separate storage</a>.
       </li>
     </ul>
 
@@ -155,7 +173,7 @@
         mutating the input document. The app replaces matching text nodes (including visible
         percent/<code>+</code>-encoded PII URLs and mirror auto-links), strips matching
         <code>mailto:</code> and PII link marks across both text and media nodes (using per-token
-        percent-decoding up to 2 passes plus <code>+</code>-decoding so a malformed <code>%</code>
+        percent-decoding up to 2&nbsp;passes plus <code>+</code>-decoding so a&nbsp;malformed <code>%</code>
         or numeric URL ID never hides explicit encoded PII), redacts <code>media.attrs.alt</code>,
         link titles, <code>expand</code> / <code>nestedExpand</code> titles, and
         <code>status</code> text, and replaces matching <code>@mention</code> and smart-card URL
@@ -170,106 +188,105 @@
         across multiple ADF formatting marks or line breaks (<code>cross_node_match</code>), matches
         inside non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>),
         numeric-only PII presets matching digits inside URLs/smart cards when presets are enabled
-        in Art. 17 or Art. 5 scans (<code>url_numeric_preset_match</code>), schemeless
-        <code>www.</code> tokens that are both syntactically valid RFC 5322 email addresses and
+        in Art.&nbsp;17 or Art.&nbsp;5&nbsp;scans (<code>url_numeric_preset_match</code>), schemeless
+        <code>www.</code> tokens that are both syntactically valid RFC&nbsp;5322&nbsp;email addresses and
         plausible URLs (<code>url_ambiguous_www_email</code>), and ambiguous literal <code>+</code>
         query parameters adjacent to email addresses (<code>url_ambiguous_plus_email</code>) are
         flagged for manual review (and surfaced in DSAR for subject-targeted matches) rather than
         blindly rewriting formatting, breaking numeric URL IDs, or corrupting plus-addressed or
-        RFC 5322 emails.
+        RFC&nbsp;5322&nbsp;emails.
       </li>
       <li>
         <strong>Fail-closed JSM internal-note preservation:</strong> Comments are fetched with
         <code>expand=properties</code>. Only explicitly known non-JSM Jira project types
         (<code>software</code>, <code>business</code>, <code>product_discovery</code>) bypass JSM
         internal-note verification. In Jira Service Management projects
-        (<code>projectTypeKey === 'service_desk'</code>) or whenever a project's
+        (<code>projectTypeKey === 'service_desk'</code>) or whenever a&nbsp;project's
         <code>projectTypeKey</code> is missing or unrecognized, the app verifies each comment's
         <code>jsdPublic</code> boolean (or <code>sd.public.comment</code> property) and passes
         <code>sd.public.comment = { internal: !jsdPublic }</code> together with any existing role or
-        group <code>visibility</code> restriction on <code>PUT /comment</code>. If a comment's
+        group <code>visibility</code> restriction on <code>PUT /comment</code>. If a&nbsp;comment's
         visibility state cannot be verified, if <code>jsdPublic</code> or
-        <code>sd.public.comment.internal</code> is present as a non-boolean value (such as
+        <code>sd.public.comment.internal</code> is present as a&nbsp;non-boolean value (such as
         <code>null</code> or string <code>"true"</code> / <code>"false"</code>), if
-        <code>properties</code> is present in a malformed non-array shape, or if
+        <code>properties</code> is present in a&nbsp;malformed non-array shape, or if
         <code>jsdPublic</code> and <code>sd.public.comment.internal</code> contradict each other,
-        the app fails closed before writing: it skips the <code>PUT</code> and emits a
-        <code>jsm_visibility_unknown</code> manual-review flag. If an issue's project classification
+        the app fails closed before writing: it skips the <code>PUT</code> and emits a&nbsp;<code>jsm_visibility_unknown</code> manual-review flag. If an issue's project classification
         changes from JSM/unverified to non-JSM between Dry-Run Preview and Live Execution, all field
         and comment writes on that issue are aborted fail-closed (<code>changed_since_preview</code>).
-        After sending <code>PUT /comment</code>, if Jira's HTTP 200 response (or a confirmatory
+        After sending <code>PUT /comment</code>, if Jira's HTTP&nbsp;200 response (or a&nbsp;confirmatory
         <code>GET</code> after ADF normalization) reports contradictory <code>jsdPublic</code>,
         <code>sd.public.comment.internal</code> (across all property entries), or role/group
         <code>visibility</code>, the app treats the write as ambiguous
         (<code>COMMENT_VISIBILITY_MISMATCH</code>), keeps the 90-second lease pinned, marks the issue
-        pending, and emits a top-priority <code>jsm_visibility_mismatch</code> flag requiring
+        pending, and emits a&nbsp;top-priority <code>jsm_visibility_mismatch</code> flag requiring
         immediate Jira Administrator visibility verification. On explicitly non-JSM Jira projects,
         <code>sd.public.comment</code> is not added.
       </li>
       <li>
-        <strong>Silent notifications &amp; locked-workflow editing:</strong> Both issue field
+        <strong>Jira notification and workflow settings.</strong> Both issue field
         updates (<code>PUT /rest/api/3/issue/{key}?notifyUsers=false&amp;overrideEditableFlag=true</code>)
         and comment updates
         (<code>PUT /rest/api/3/issue/{key}/comment/{id}?notifyUsers=false&amp;overrideEditableFlag=true</code>)
-        suppress Jira update notifications and fall back without <code>overrideEditableFlag</code> if
+        request suppression of Jira update notifications and fall back without <code>overrideEditableFlag</code> if
         Jira rejects the query parameter for <code>asUser()</code>, re-verifying live issue/comment
         freshness, content digests, and visibility before issuing the fallback <code>PUT</code>.
+        Review any automation or integrations that react to issue changes before execution.
       </li>
       <li>
         <strong>Resilient updates, read retries, zero blind PUT retries, Forge 25s time-budget guard &amp; fail-closed write-ahead Job Log:</strong>
         URL custom fields are flagged (<code>url_custom_field</code>) rather than overwritten with
         plain text. Jira API calls use per-request timeouts honoring <code>Retry-After</code>
-        (capped at 3.5 seconds per retry to stay within Forge's 25-second synchronous budget): read
-        and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP
-        502/503/504 (and HTTP 429 only when Jira provides a valid RFC 9110 <code>Retry-After</code>
+        (capped at 3.5&nbsp;seconds per retry to stay within Forge's 25-second synchronous budget): read
+        and search requests (<code>GET</code> and <code>POST</code> search) retry HTTP&nbsp;502/503/504 (and HTTP&nbsp;429 only when Jira provides a&nbsp;valid RFC&nbsp;9110 <code>Retry-After</code>
         header without signaling global or tenant quota exhaustion), whereas non-idempotent
-        <code>PUT</code> mutations never blindly auto-retry HTTP 429, 408, 5xx (500-599),
-        network/transport errors, or local timeouts. On terminal HTTP 429 responses (immediately on
+        <code>PUT</code> mutations never blindly auto-retry HTTP&nbsp;429, 408, 5xx (500-599),
+        network/transport errors, or local timeouts. On terminal HTTP&nbsp;429 responses (immediately on
         global or tenant quota exhaustion, on missing/unparseable or over-budget
         <code>Retry-After</code>, on <code>PUT</code> mutations except single-issue
         <code>jira-per-issue-on-write</code> limits, or once bounded read retries are exhausted for
         endpoint, burst, or unspecified <code>RateLimit-Reason</code>), the app stops the batch
         immediately and marks remaining issues pending (for single-issue
-        <code>jira-per-issue-on-write</code> HTTP 429 on a <code>PUT</code>, only that issue is
+        <code>jira-per-issue-on-write</code> HTTP&nbsp;429 on a&nbsp;<code>PUT</code>, only that issue is
         marked pending while remaining issues in the batch may still proceed; the app releases an
         issue's lease when no accepted write is awaiting confirmation, while keeping the 90-second
-        lease intact if HTTP 429 occurs on a post-PUT confirmatory <code>GET</code> after Jira
-        already returned HTTP 200);
-        on ambiguous HTTP 408, 5xx (excluding non-transient 501), unexpected or mismatched 2xx write
-        responses (Edit Issue requires HTTP 204 No Content; Update Comment requires HTTP 200 with
+        lease intact if HTTP&nbsp;429 occurs on a&nbsp;post-PUT confirmatory <code>GET</code> after Jira
+        already returned HTTP&nbsp;200);
+        on ambiguous HTTP&nbsp;408, 5xx (excluding non-transient 501), unexpected or mismatched 2xx write
+        responses (Edit Issue requires HTTP&nbsp;204 No Content; Update Comment requires HTTP&nbsp;200 with
         matching <code>id</code>, positively confirmed JSM/role/group visibility, and canonical ADF
-        body matching the expected redaction - running a confirmatory <code>GET ?expand=properties</code>
+        body matching the expected redaction - running a&nbsp;confirmatory <code>GET ?expand=properties</code>
         if <code>PUT</code> omits body or visibility metadata), network/transport errors, or local
         timeouts, the app halts further writes on that issue, keeps its 90-second per-issue lease
         intact while an in-flight Jira write may still be completing, and marks the issue pending so
-        a fresh Dry-Run verifies Jira state before any retry. Non-critical count queries
+        a&nbsp;fresh Dry-Run verifies Jira state before any retry. Non-critical count queries
         (<code>/rest/api/3/search/approximate-count</code>) degrade to <code>null</code> on normal
-        errors or timeouts instead of aborting scans, while propagating terminal HTTP 429 rate
-        limits (global, tenant, endpoint, unspecified, or exhausted burst retries). If a multi-field <code>PUT /issue</code> returns HTTP 400,
+        errors or timeouts instead of aborting scans, while propagating terminal HTTP&nbsp;429 rate
+        limits (global, tenant, endpoint, unspecified, or exhausted burst retries). If a&nbsp;multi-field <code>PUT /issue</code> returns HTTP&nbsp;400,
         the app retries field-by-field after re-verifying live issue version and field digests;
         transient 429/408/5xx write errors mark the issue pending
         (<code>completed: false</code>), while permanent write errors record
-        <code>status: "completed_with_errors"</code> (or <code>"failed"</code> when 0 issues were
+        <code>status: "completed_with_errors"</code> (or <code>"failed"</code> when 0&nbsp;issues were
         modified) and list <code>failedIssueKeys</code>. Both read scans (7.5s buffer) and live
         execution (dynamic 8s+ buffer) check <code>invocationRemainingTimeInMillis()</code> and stop
         cleanly with explicit <code>resumeIssueKeys</code> / <code>pendingIssueKeys</code> while
         preserving <code>continuationPageToken</code> so outer pagination resumes cleanly. Before
-        the first Jira write, the app persists a fail-closed write-ahead <code>in_progress</code>
+        the first Jira write, the app persists a&nbsp;fail-closed write-ahead <code>in_progress</code>
         Job Log entry in Forge KVS (<code>gdpr:job:*</code>) - if this write fails, the preview token
         is released and execution aborts with zero Jira mutations. On completion, the same per-job
         key is overwritten atomically (skipping KVS pruning when less than 15s remain). Up to the
-        last 20 session JSON/CSV reports remain accessible in the browser session until dismissed or
+        last 20&nbsp;session JSON/CSV reports remain accessible in the browser session until dismissed or
         reloaded, while summary metadata and SHA-256 checksums persist in Forge Storage Job Log.
       </li>
       <li>
         <strong>CSV formula escaping:</strong> Exported DSAR, job-report, and Job Log CSV cells
-        prefix an apostrophe (<code>'</code>) whenever a cell begins with <code>=</code>, <code>+</code>,
+        prefix an apostrophe (<code>'</code>) whenever a&nbsp;cell begins with <code>=</code>, <code>+</code>,
         <code>-</code>, <code>@</code>, <code>|</code> (including after leading whitespace or UTF-8 BOM),
-        tab, or carriage return, and quote RFC 4180 delimiters.
+        tab, or carriage return, and quote RFC&nbsp;4180 delimiters.
       </li>
-      <li>
+      <li id="checksum">
         <strong>Report checksum &amp; independent SHA-256 verification:</strong> Each live erasure job
-        report includes a <code>checksumSha256</code> computed over its sanitized JSON payload:
+        report includes a&nbsp;<code>checksumSha256</code> computed over its sanitized JSON payload:
         <code>scopeJql</code> uses an allowlist of safe structural JQL fields (scrubbing free-text
         <code>~</code> / <code>!~</code> phrases, custom/JSM/Unicode field values, entity
         properties, compact <code>&amp;&amp;</code>/<code>||</code> clauses, non-date function
@@ -283,7 +300,7 @@
         (3) compute SHA-256 over those UTF-8 bytes and compare <code>sha256:&lt;hex&gt;</code> against both the report's <code>checksumSha256</code> and the corresponding full checksum in the Job Log CSV (for extreme bridge-compacted exports carrying <code>compactedForBridgeLimit: true</code>, <code>checksumSha256</code> verifies the exported compacted JSON itself while <code>fullReportChecksumSha256</code> matches the full pre-compaction checksum stored in the Job Log; compacted exports verify only the exported content and cannot reconstruct omitted rows).
         Example one-liner with Node.js (strips UTF-8 BOM automatically):
         <code>node -e "const fs=require('fs'),c=require('crypto');const raw=fs.readFileSync('report.json','utf8').replace(/^\uFEFF/,'');const {checksumSha256,...p}=JSON.parse(raw);console.log('sha256:'+c.createHash('sha256').update(JSON.stringify(p),'utf8').digest('hex')===checksumSha256);"</code>
-        This checksum detects accidental modification after export; it is not a cryptographic signature
+        This checksum detects accidental modification after export; it is not a&nbsp;cryptographic signature
         or independent legal proof of complete erasure.
       </li>
     </ul>
@@ -294,11 +311,10 @@
         <li>
           <strong>Immutable Jira changelog (pre-existing &amp; newly created by redaction):</strong>
           Jira Cloud REST API v3 does not allow editing or deleting issue <code>changelog</code> entries.
-          Overwriting any issue field leaves its previous value in Jira issue History, so the app
+          An issue field update can leave the previous value in Jira issue history, so the app
           automatically flags every issue with redacted fields (<code>changelog_created_by_redaction</code>)
-          and checks up to 100 existing changelog entries (<code>changelog_immutable</code>,
-          <code>changelog_truncated</code>, <code>changelog_unavailable</code>) for manual action
-          (such as cloning or deleting the issue).
+          and checks up to 100&nbsp;existing changelog entries (<code>changelog_immutable</code>,
+          <code>changelog_truncated</code>, <code>changelog_unavailable</code>) for manual review.
         </li>
         <li>
           <strong>Binary attachments &amp; URL custom fields:</strong> PDFs, screenshots, and other
@@ -318,8 +334,8 @@
           <strong>ADF cross-node formatting, non-text attributes &amp; DSAR discovery limits:</strong>
           Phrases split across ADF formatting marks or hard breaks (<code>cross_node_match</code>),
           non-URL smart-card <code>attrs.data</code> (<code>adf_attribute_match</code>; inspected up
-          to depth 8, 50 items per level, and 1,000 visited nodes, emitting an explicit
-          <code>adf_data_truncated</code> priority coverage-gap flag whenever a card's JSON-LD
+          to depth 8, 50&nbsp;items per level, and 1,000&nbsp;visited nodes, emitting an explicit
+          <code>adf_data_truncated</code> priority coverage-gap flag whenever a&nbsp;card's JSON-LD
           payload exceeds those caps; other opaque extension payloads such as
           <code>extension.attrs.parameters</code>, <code>blockCard.attrs.datasource</code>, and
           <code>mediaInline.attrs.data</code> are not scanned for PII and are preserved with intact
@@ -330,22 +346,21 @@
           <code>attrs.data</code>, or unknown payload attributes are preserved without replacing the
           card node and routed to <code>adf_attribute_match</code> manual review even when
           <code>attrs.url</code> also matches), numeric
-          PII detectors inside URLs when built-in presets are enabled in Art. 17 Dry-Run/Erasure or
-          Art. 5 Retention Hygiene (<code>url_numeric_preset_match</code>, with matching scanner
-          entries), schemeless <code>www.</code> tokens that are both syntactically valid RFC 5322
-          email addresses and plausible URLs (<code>url_ambiguous_www_email</code>), and ambiguous
+          PII detectors inside URLs when built-in presets are enabled in Art.&nbsp;17&nbsp;Dry-Run/Erasure or
+          Art.&nbsp;5&nbsp;Retention Hygiene (<code>url_numeric_preset_match</code>, with matching scanner
+          entries), schemeless <code>www.</code> tokens that are both syntactically valid RFC&nbsp;5322&nbsp;email addresses and plausible URLs (<code>url_ambiguous_www_email</code>), and ambiguous
           literal <code>+</code> query parameters adjacent to email addresses
           (<code>url_ambiguous_plus_email</code>) are surfaced as manual review flags rather than
-          auto-rewritten (Art. 15 DSAR Export intentionally runs subject-targeted literal terms and
+          auto-rewritten (Art.&nbsp;15&nbsp;DSAR Export intentionally runs subject-targeted literal terms and
           Account IDs with built-in PII presets disabled so unrelated people's numbers are not
           exported). DSAR email-to-Account-ID lookup
-          queries up to 3 email identifiers per run and accepts only exact case-insensitive
+          queries up to 3&nbsp;email identifiers per run and accepts only exact case-insensitive
           <code>emailAddress</code> matches (never prefix matches or hidden-email single results),
           and structured user-profile email matching in issue scanning uses strict exact normalized
           email equality for email search terms (so <code>jan@example.com</code> never matches
           <code>jan@example.com.au</code>) while still evaluating non-email terms (such as surnames)
           against <code>emailAddress</code>.
-          DSAR exports are excerpt-based discovery indexes (carrying a CSV
+          DSAR exports are excerpt-based discovery indexes (carrying a&nbsp;CSV
           <code>WARNING_PRIVACY_REVIEW</code> row) and set <code>complete: false</code> with
           <code>DISCOVERY_SCOPE_LIMITED</code> whenever structural Jira JQL boundaries apply (while
           exposing <code>batchComplete</code> for batch-level execution health). Extra JQL narrows
@@ -355,38 +370,53 @@
           to local text scanning while Jira's <code>text ~</code> prefilter uses Jira's full-text
           tokenization, and visible encoded URL decoding applies only to URL tokens starting with
           <code>http://</code>, <code>https://</code>, <code>mailto:</code>, <code>tel:</code>, or
-          <code>www.</code> (not bare scheme-less domains). Up to 25 editable text custom fields
-          (prioritizing project-scoped fields when Project keys or positive JQL project clauses are
-          set) and 15 URL custom fields are scanned per run, with skipped counts and up to 100
-          skipped field IDs surfaced in Erasure Job Reports and post-execution warnings, and skipped
-          field counts recorded in the Job Log.
+          <code>www.</code> (not bare scheme-less domains).
         </li>
         <li>
-          <strong>Job log display cap &amp; best-effort rotation:</strong> The Job Log UI and CSV export
-          display at most the 100 most recent live redaction entries (<code>gdpr:job:*</code>). Physical
-          pruning of older per-job keys beyond entry 100 runs best-effort in bounded time-limited passes
-          (up to 25 deletes per pass when sufficient execution budget remains; older keys beyond 100 may
-          temporarily remain in Forge Key-Value Storage until a subsequent Job Log read or run completes
-          pruning). If the storage scan returns duplicate keys, repeats a&nbsp;cursor or returns an empty page
-          with a&nbsp;continuation cursor, the app skips deletion for that pass.
-          Export the Job Log CSV or archive each run's JSON/CSV report externally if long-term
-          retention is required.
+          <strong>Custom field coverage.</strong> The app requests all supported text and URL
+          custom field IDs from Jira's field catalog in the issue search. Field context,
+          permissions and the values Jira returns determine what the app can inspect
+          for each issue. The preview, DSAR and retention views show separate
+          <a href="./support.html#custom-fields">field counts</a>. Execution uses only IDs
+          bound to the signed preview. If an earlier preview recorded omitted text or URL
+          fields, the server requires a&nbsp;new preview before accepting any changes.
+          URL custom fields remain read-only throughout.
+        </li>
+        <li>
+          <strong>Job Log rotation.</strong> The view and CSV show up to 100&nbsp;recent entries.
+          Reading the log and exporting data never trigger pruning. On saving a&nbsp;run summary,
+          the app may remove up to 25&nbsp;older per-job keys and trim the legacy list if time permits.
+          This cleanup is best-effort. If the storage scan returns duplicate keys, repeats
+          a&nbsp;cursor or returns an empty page with a&nbsp;continuation cursor, the app skips deletion
+          for that pass.
+        </li>
+        <li>
+          <strong>Export stored data (JSON).</strong> This read-only operation requires
+          <code>ADMINISTER</code>. It covers the installation's
+          <a href="./privacy.html#stored-data">available KVS and Custom Entity Store records</a>
+          without the Job Log display limit. It excludes the signing secret. Pause writes before
+          exporting. The app compares two passes over the data. A&nbsp;matching result does not
+          guarantee an atomic snapshot. Records can expire and changes can take time to appear.
+          Use the <a href="./support.html#stored-data">data return instructions</a> to verify
+          and protect the local copy.
         </li>
       </ul>
     </div>
 
     <h2>5. Vulnerability Reporting</h2>
     <p>
-      To report a security issue, email
+      To report a&nbsp;security issue, email
       <a href="mailto:kontakt@itmm.info?subject=Security%20-%20GDPR%20Erase%20%26%20DSAR%20for%20Jira">kontakt@itmm.info</a>
       with the reproduction steps, affected functionality, and observed impact. Include only minimal
       evidence and do not send real customer personal data or secrets.
     </p>
     <p>
-      We aim to acknowledge security reports within 2 business days (Monday to Friday, 08:00-16:00
+      ITMM replies within 24&nbsp;hours to requests Atlassian identifies as critical, including
+      weekends and holidays. For other reports, we aim to reply within 2&nbsp;business days and
+      must respond within 5&nbsp;business days (Monday to Friday, 08:00-16:00
       <code>Europe/Warsaw</code>, excluding Polish public holidays). Confirmed vulnerabilities affecting
       Atlassian Marketplace apps are handled in line with Atlassian's Marketplace Security Enforcement
-      Policy. Please allow time for verification before public disclosure. This channel is not a bug
+      Policy. Please allow time for verification before public disclosure. This channel is not a&nbsp;bug
       bounty program.
     </p>
   </main>

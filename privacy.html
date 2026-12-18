@@ -26,62 +26,78 @@
 
   <main class="main">
     <h1>Privacy Policy</h1>
-    <p class="meta">Effective date: December 14, 2026</p>
+    <p class="meta">Revised December&nbsp;18, 2026</p>
 
     <div class="callout">
       <p>
         GDPR Erase &amp; DSAR for Jira runs on Atlassian Forge. The app manifest declares no external
         fetch domains or remote backends, and ITMM operates no external server or database for the app.
-        Jira content is read and modified inside your Atlassian Cloud site under the calling administrator's
-        account. Administrators can copy CSV and JSON reports locally, and the job log stored in the
-        Customer's Forge Storage records operator Atlassian <code>accountId</code> values and
-        optional validated case reference codes (administrators must not enter personal data into
-        the case reference field).
+        The app reads and updates Jira content with the calling administrator's permissions.
+        Forge stores a&nbsp;Job Log, single-use preview markers and temporary locks linked to issue keys.
+        Administrators can copy CSV and JSON reports locally. Keep personal data out of Case Ref.
       </p>
     </div>
 
     <h2>1. Vendor &amp; Contact</h2>
     <p>
       <strong>Michał Maksymowicz Usługi Informatyczne</strong> (operating under brand <strong>ITMM</strong>)<br />
-      os. Józefa Strusia 18 lok. 231, 31-810 Kraków, Poland (European Union)<br />
-      NIP: 6783021983 (EU VAT: PL6783021983)<br />
-      REGON: 123097889<br />
+      os. Józefa Strusia 18&nbsp;lok. 231, 31-810&nbsp;Kraków, Poland (European Union)<br />
+      NIP:&nbsp;6783021983 (EU VAT: PL6783021983)<br />
+      REGON:&nbsp;123097889<br />
       Email: <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>
     </p>
     <p>
-      ITMM has not appointed a Data Protection Officer. For all privacy and GDPR inquiries, contact
+      ITMM has not appointed a&nbsp;Data Protection Officer. For all privacy and GDPR inquiries, contact
       <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> directly.
     </p>
 
-    <h2>2. GDPR Roles (Jira Data vs. Marketplace vs. Support vs. This Website)</h2>
+    <h2 id="roles">2. Who is responsible for personal data?</h2>
+    <p>
+      ITMM is responsible for its own processing of end-user data. The purpose of each
+      activity determines the role ITMM takes.
+    </p>
     <ul>
       <li>
-        <strong>Jira Cloud data and Forge Storage:</strong> The Customer (the organization operating the
-        Jira Cloud site) is the Data Controller. All app code executes on Atlassian Forge inside the
-        Customer's Atlassian Cloud environment using <code>asUser()</code>. ITMM does not receive,
-        host, or access Customer Jira issues or Customer Forge Storage. Atlassian's cloud agreements
-        and the Atlassian Forge Data Processing Addendum govern Atlassian's hosting of Forge compute
-        and storage. Because ITMM has no access to Customer Jira content or Forge Storage, ITMM does
-        not act as a Processor of Customer Jira data in normal operation; if your procurement process
-        requires a separate Data Processing Agreement (DPA) for support workflows, request one via
-        <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>.
+        <strong>Jira content and Forge storage.</strong> The Customer decides why and when
+        to search, export or redact data. Its administrators select the scope and approve edits.
+        ITMM acts as a&nbsp;GDPR processor on the Customer's documented instructions. If the
+        Customer acts for another controller, ITMM acts as a&nbsp;sub-processor and the Customer
+        must first obtain the necessary authorization. This covers Jira fields and comments,
+        user identifiers, search criteria, previews, exports and the Forge records in
+        Section&nbsp;4. The app calls Jira as the administrator via <code>asUser()</code>.
       </li>
       <li>
-        <strong>Atlassian Marketplace customer and billing contacts (GDPR Art. 14):</strong> When an
+        <strong>Processing agreements.</strong> The Customer's agreement with Atlassian covers
+        Jira services provided directly to the Customer. Atlassian acts as a&nbsp;sub-processor
+        to the extent it provides Forge hosting and processing on ITMM's instructions under the
+        <a href="https://developer.atlassian.com/platform/forge/resources/Forge-Data-Processing-Addendum.pdf">Forge Data Processing Addendum</a>.
+        Before using the app to process personal data on your behalf, contact
+        <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> to agree written terms with ITMM
+        under GDPR Article&nbsp;28. Record your instructions, the providers and transfer
+        safeguards, incident contacts and the return or deletion procedure in the processing
+        schedule. Both parties must accept the same agreement and schedule in writing.
+        Installing the app does not conclude that agreement. Arrange any return before
+        uninstalling. The Job Log CSV covers recent runs only.
+        Check <a href="#stored-data">what the stored data export contains</a> and review the
+        <a href="./terms.html#excluded-data">data restrictions</a> before selecting any records.
+      </li>
+      <li>
+        <strong>Atlassian Marketplace customer and billing contacts (GDPR Art.&nbsp;14):</strong> When an
         organization evaluates, installs, or subscribes to the App through Atlassian Marketplace,
         Atlassian Pty Ltd provides ITMM (via the Atlassian Marketplace Partner Portal) with business
         contact and licensing metadata such as technical/billing contact name, business email address,
         organization name, site URL, license tier, and transaction status. Michał Maksymowicz Usługi
         Informatyczne acts as Data Controller for these records to administer licensing, verify support
         eligibility, communicate critical security notices, and fulfill statutory tax and accounting
-        obligations (GDPR Art. 6(1)(b), Art. 6(1)(c), and Art. 6(1)(f)). These records are retained
+        obligations (GDPR Art.&nbsp;6(1)(b), Art.&nbsp;6(1)(c), and Art.&nbsp;6(1)(f)). These records are retained
         for the duration of the active subscription or evaluation and thereafter for the statutory
-        accounting and limitation periods (typically 5 to 6 years under Polish tax law).
+        accounting and limitation periods (typically 5 to 6&nbsp;years under Polish tax law).
       </li>
       <li>
         <strong>Support and business correspondence:</strong> When you email
         <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>, Michał Maksymowicz Usługi Informatyczne
-        is the Data Controller for that email correspondence under the GDPR.
+        is the Data Controller for that correspondence, including sender details and message
+        content. See <a href="#support-email">where support email may be stored</a>.
       </li>
       <li>
         <strong>This documentation website:</strong> These static pages are hosted on GitHub Pages
@@ -91,45 +107,63 @@
       </li>
     </ul>
 
-    <h2>3. Forge Architecture, Data Residency &amp; Logs</h2>
+    <p>
+      <strong>California.</strong> Based on its current activities and contracts, ITMM is outside
+      the scope of the California Consumer Privacy Act (CCPA). ITMM acts as neither a&nbsp;business
+      nor a&nbsp;service provider under the CCPA for this app. ITMM will reassess these roles
+      before accepting work subject to the CCPA.
+    </p>
+
+    <h2 id="residency">3. Forge Architecture, Data Residency &amp; Logs</h2>
+    <p>
+      The app uses native Forge UI Kit and the <code>nodejs22.x</code> runtime.
+      Its manifest declares no external fetch domains or remote backends.
+      Atlassian handles pinning and migration of persistent Forge storage with the host Jira site.
+      An administrator can verify the site and app locations in Atlassian Administration under
+      <strong>Data residency</strong>.
+    </p>
     <ul>
       <li>
-        The app is built on Atlassian Forge (<code>nodejs22.x</code> runtime, native Forge UI Kit).
-        The deployment is designed to meet Atlassian's Runs on Atlassian criteria; the Marketplace
-        program badge is assigned by Atlassian upon Marketplace listing review.
+        <strong>In scope.</strong> All end-user data the app persists in Forge is in scope.
+        This includes Job Log records, the preview HMAC and use time in Forge Key-Value Store
+        (KVS), and Jira issue keys, job and attempt IDs and lock times in Custom Entity Store.
+        Older installations may also have legacy Job Log entries or issue locks in KVS.
+        Section&nbsp;4 lists the fields.
       </li>
       <li>
-        <code>manifest.yml</code> declares no <code>external</code> egress domains and no <code>remotes</code>.
-      </li>
-      <li>
-        Data stored in Forge Key-Value Storage follows the data residency rules supported by Atlassian
-        Forge for the Customer's Jira Cloud site configuration.
-      </li>
-      <li>
-        The app source code contains no <code>console.*</code> logging of Jira issue text, comments,
-        or search terms. Platform runtime logs produced by Atlassian Forge are governed by Atlassian's
-        Forge logging controls and the Customer's Atlassian Cloud site log-sharing configuration.
+        <strong>Out of scope.</strong> No end-user data that the app stores in Forge is excluded.
+        The installation's randomly generated signing key is a&nbsp;technical secret in encrypted KVS.
+        The Customer controls the location of exported files. Marketplace records, support
+        correspondence and website access logs are separate from the app's Forge storage.
       </li>
     </ul>
+    <p>
+      <strong>Storage countries.</strong> For a&nbsp;pinned site, storage follows the selected location.
+      Atlassian's EU location covers Germany and Ireland. The Germany location covers Germany alone.
+      Other supported locations are Australia, Canada, India, Japan, Singapore, South Korea,
+      Switzerland, the United Kingdom and the United States. With <strong>Global</strong>,
+      Atlassian chooses the location and may move data between regions. See
+      <a href="https://developer.atlassian.com/platform/forge/data-residency/">Forge data residency</a>
+      for current locations. Pinning applies to stored data. A&nbsp;function may execute elsewhere.
+    </p>
+    <p>
+      <strong>Logs.</strong> The admin-only Job Log records the operator's Atlassian
+      <code>accountId</code> and an optional case reference in Forge storage. The app does not
+      intentionally write Jira content or search terms to diagnostic logs. Atlassian manages
+      runtime logs under its Forge logging controls and the Customer's log-sharing settings.
+    </p>
 
     <h2>4. Data Accessed vs. Data Stored by the App</h2>
     <p>
-      <strong>Note on Atlassian Marketplace privacy declarations &amp; Forge Storage contents:</strong> The
-      app contains zero <code>console.*</code> logging ("Log End-User Data: No") and never persists
-      Jira issue content, comments, attachments, search terms, or end-user profile details (names,
-      emails, phones) in app storage. Inside the Customer's Atlassian Forge Storage (which ITMM
-      cannot access), the Job Log stores the executing Jira administrator's opaque Atlassian
-      <code>accountId</code> reference (which may constitute personal data under GDPR Art. 4(1)
-      when linked to a natural person inside the Customer's Jira site) alongside an optional
-      <code>caseReference</code> code. A best-effort input guardrail requires <code>caseReference</code>
-      to be 1-40 alphanumeric/reference characters containing both letters and digits and blocks
-      spaces, <code>First.Last</code> patterns, phone-prefixed cues, IBAN, PESEL, NIP, SSN, and
-      Luhn card numbers; because best-effort validation cannot recognize arbitrary single-word
-      surnames or unlabeled numbers, Jira Administrators remain solely responsible for entering only
-      non-personal ticket/case identifiers (e.g. <code>DPO-2026-041</code>). Separately, ITMM acts
-      as Data Controller only for Atlassian Marketplace contact/billing metadata and support emails
-      described in Section 2, not for Customer Jira site data.
+      An operator's Atlassian <code>accountId</code> can identify a&nbsp;person when linked to their
+      Jira account. A&nbsp;temporary lock links an issue key to a&nbsp;job ID that also appears in the Job Log.
+      Treat these records and local exports as potentially personal data. For Case Ref, use
+      a&nbsp;non-personal code such as <code>DPO-2026-041</code>. Use up to 40&nbsp;characters
+      with at least one ASCII letter and one digit. The permitted punctuation is
+      <code>._/#-</code>. Validation blocks common personal identifiers but cannot detect
+      every name or number.
     </p>
+    <div class="table-scroll" role="region" aria-label="App data inventory" tabindex="0">
     <table>
       <thead>
         <tr>
@@ -141,91 +175,101 @@
       <tbody>
         <tr>
           <td>Jira issue summaries, ADF descriptions, environments, comments (and comment authors), editable text custom fields, URL custom fields, attachment filenames, changelog entries (and changelog authors), reporter / assignee / creator / watcher info</td>
-          <td>Read in memory only during an administrator-initiated scan (<code>asUser()</code>); modified only after reviewing Dry-Run Preview and typing <code>ERASE</code>. Matching excerpts appear in the browser session for review or local CSV/JSON copy.</td>
+          <td>The app reads these records as the administrator. It requests all <a href="./support.html#custom-fields">supported text and URL custom fields</a> Jira identifies. It leaves URL custom fields unchanged. It updates only approved editable fields and comments after the administrator reviews the preview, types uppercase <code>ERASE</code> without leading or trailing spaces and confirms execution. Matching excerpts appear in the browser for review or local export.</td>
           <td><strong>Not persisted.</strong></td>
         </tr>
         <tr>
           <td>Subject search terms (names, emails, phones, IDs, target <code>accountId</code>)</td>
           <td>Used in memory during the scan. In the browser-session Erasure Job Report JSON, <code>scopeJql</code> is scrubbed using an allowlist of safe structural fields (<code>project</code>, <code>key</code>, <code>status</code>, <code>created</code>, <code>resolved</code>, etc.) so literal search phrases, custom/JSM/Unicode field values, entity properties, compact <code>&amp;&amp;</code>/<code>||</code> clauses, non-date function arguments, nested <code>IN</code> / <code>WAS IN</code> lists, and user account IDs are replaced with <code>[REDACTED-SEARCH-TERM]</code> / <code>[REDACTED-ACCOUNT-ID]</code>, and archived <code>errors[]</code> records structured error codes only (zero raw Jira error prose).</td>
-          <td><strong>Not persisted.</strong> Neither raw search terms nor hashes of search terms are saved in Forge Storage.</td>
+          <td>The app stores neither raw search terms nor individual term hashes. The single-use marker includes an HMAC of the signed preview, which covers the search criteria.</td>
         </tr>
         <tr>
           <td>Job Log (per-job keys <code>gdpr:job:*</code>)</td>
-          <td>Written fail-closed as a write-ahead <code>in_progress</code> record before the first Jira mutation (aborting with zero Jira writes if storage is unavailable) and updated on the same key when the run finishes; read when opening the Job Log tab (remains readable in read-only mode to Jira Administrators even if a license expires, while the app remains installed).</td>
+          <td>The app writes an <code>in_progress</code> record before the first Jira change. If it cannot save that record it stops without writing to Jira. It updates the same key when the run finishes. Jira administrators can read the Job Log after license expiry while Atlassian allows the installed app to run.</td>
           <td>
-            Per-job summary entries inside the Customer's Forge Storage (the UI and CSV export
-            display at most the 100 latest entries; older keys beyond 100 are pruned best-effort in
-            time-bounded passes): <code>jobId</code> (UUID),
+            Each summary in Forge KVS includes <code>jobId</code> (UUID),
             <code>executedAt</code> (UTC timestamp), <code>status</code> (<code>in_progress</code>,
             <code>completed</code>, <code>completed_with_errors</code>, <code>partial</code>,
             <code>skipped</code>, <code>no_changes</code>, or <code>failed</code>),
             <code>mode</code> (<code>art17_erasure</code> or <code>art5_retention_erasure</code>),
-            optional <code>caseReference</code> (1-40 char alphanumeric/reference code with
-            best-effort PII guardrail; administrators remain responsible for not entering personal
-            data), <code>operatorAccountId</code> (calling admin's opaque Atlassian
+            optional <code>caseReference</code> (the administrator's validated code),
+            <code>operatorAccountId</code> (calling admin's opaque Atlassian
             <code>accountId</code> reference), numeric counts (<code>issuesScanned</code>,
             <code>issuesModified</code>, <code>pendingCount</code>, <code>skippedCount</code>,
             <code>fieldsRedacted</code>, <code>commentsRedacted</code>,
             <code>totalMatchesRedacted</code>, <code>manualReviewCount</code>, <code>errorCount</code>,
             <code>customFieldsSkipped</code>, <code>urlCustomFieldsSkipped</code>),
             <code>completed</code> / <code>truncated</code> booleans, and <code>checksumSha256</code>
-            (SHA-256 checksum of the JSON job report).
+            (SHA-256 checksum of the JSON job report, empty while <code>in_progress</code>).
           </td>
         </tr>
         <tr>
-          <td>Ephemeral preview-binding, replay-guard &amp; concurrency-lock keys (<code>gdpr:preview-hmac-key:v1</code>, <code>gdpr:preview-used:*</code>, Custom Entity <code>issue-lease</code> key <code>gdpr:issue-lock:*</code>)</td>
-          <td>Used server-side to authenticate Dry-Run preview tokens (HMAC-SHA256, read fresh from tenant-scoped KVS without cross-tenant process caching), prevent executing the same preview twice, and serialize concurrent edits and conditional expired-lease takeovers on the same Jira issue key via Forge Custom Entity Store transactions.</td>
-          <td>
-            One random 256-bit HMAC key in Forge encrypted secret storage, single-use replay-guard
-            timestamps (<code>{ usedAt }</code>, 25-hour TTL), and per-issue Custom Entity Store
-            <code>issue-lease</code> records
-            (<code>{ leaseId, attemptId, lockedAt, expiresAt }</code>, 90-second TTL plus atomic
-            conditional <code>kvs.transact()</code> verification of <code>attemptId</code> and
-            <code>expiresAt</code> on takeover and <code>leaseId</code> on release). Under Atlassian
-            Forge KVS semantics, physical deletion of expired TTL keys is asynchronous and may take
-            up to 48 hours after expiry. Contains <strong>zero personal data</strong>, issue text,
-            or search terms.
-          </td>
+          <td>Installation signing key in encrypted Forge KVS</td>
+          <td>The app generates the key on first use and retrieves it for signing and verification. It does not cache it across installations.</td>
+          <td><code>gdpr:preview-hmac-key:v1</code> holds one random 256-bit secret per installation without an expiry timer.</td>
+        </tr>
+        <tr>
+          <td>Single-use preview marker in Forge KVS</td>
+          <td>The app checks and claims a&nbsp;preview before execution to prevent reuse.</td>
+          <td>The key <code>gdpr:preview-used:*</code> includes the preview HMAC. The value records the time of use (<code>usedAt</code>) with a&nbsp;25-hour TTL.</td>
+        </tr>
+        <tr>
+          <td>Temporary <code>issue-lease</code> in Forge Custom Entity Store</td>
+          <td>The app checks ownership when it takes over an expired lock or releases a&nbsp;lock. This prevents competing app runs from updating the same issue at the same time.</td>
+          <td>The key <code>gdpr:issue-lock:&lt;ISSUE-KEY&gt;</code> contains the Jira issue key. Each record holds the job ID (<code>leaseId</code>), <code>attemptId</code>, <code>lockedAt</code> and <code>expiresAt</code>, with a&nbsp;90-second TTL.</td>
         </tr>
       </tbody>
     </table>
+    </div>
 
     <h2>5. Jira Permissions (Scopes in manifest.yml)</h2>
     <ul>
-      <li><code>read:jira-work</code> - read issue fields, editable text custom fields, URL custom fields, comments (with <code>expand=properties</code>), watchers, attachments, and changelogs via Jira Cloud REST API v3.</li>
-      <li><code>write:jira-work</code> - overwrite matched text in issue fields and comments only after the administrator reviews Dry-Run Preview and types <code>ERASE</code>.</li>
-      <li><code>read:jira-user</code> - call <code>/rest/api/3/user/search</code> during DSAR (up to 3 email identifiers per run, exact case-insensitive email match only) to resolve subject email addresses to Atlassian <code>accountId</code> values for Reporter/Assignee/Creator/Watcher discovery, and fall back to <code>/rest/api/3/myself</code> when Forge resolver <code>context.accountId</code> is unavailable.</li>
-      <li><code>storage:app</code> - store per-job log summaries (up to 100 latest displayed/exported with best-effort bounded pruning of older keys; skipped-field counts only, while skipped field IDs appear in the browser-session Erasure Job Report JSON), per-installation HMAC secret key, 25-hour single-use preview execution locks, and 90-second per-issue Custom Entity Store concurrency leases (<code>issue-lease</code>) inside Atlassian Forge Key-Value Storage.</li>
+      <li><code>read:jira-work</code> - read issue fields, editable text custom fields, URL custom fields, comments (with <code>expand=properties</code>), watchers, attachment metadata and changelogs via Jira Cloud REST API v3. The app does not download attachment contents.</li>
+      <li><code>write:jira-work</code> - overwrite matched text in issue fields and comments only after the administrator reviews the Dry-Run Preview, types <code>ERASE</code> exactly and confirms execution.</li>
+      <li><code>read:jira-user</code> - call <code>/rest/api/3/user/search</code> during DSAR (up to 3&nbsp;email identifiers per run, exact case-insensitive email match only) to resolve subject email addresses to Atlassian <code>accountId</code> values for Reporter/Assignee/Creator/Watcher discovery, and fall back to <code>/rest/api/3/myself</code> when Forge resolver <code>context.accountId</code> is unavailable.</li>
+      <li><code>storage:app</code> - store the Job Log, signing key and single-use markers in Forge KVS and temporary issue locks in Forge Custom Entity Store. The log stores skipped-field counts. The browser's JSON report also includes the number of text and URL custom fields requested. Older reports may list skipped field IDs.</li>
     </ul>
 
-    <h2>6. Retention &amp; Uninstall Lifecycle</h2>
+    <h2 id="retention">6. Retention &amp; Uninstall Lifecycle</h2>
     <p>
-      The Job Log UI and CSV export display at most the 100 most recent live redaction entries from
-      the Customer's Atlassian Forge Key-Value Storage. Physical deletion of older per-job keys
-      beyond entry 100 runs best-effort in bounded, time-limited passes (up to 25 deletes per pass
-      when sufficient Forge execution time remains; if a tight execution window skips pruning, older
-      keys beyond 100 may temporarily remain in Forge Storage until a subsequent Job Log read or run
-      resumes pruning). Individual Job Log entries cannot be manually edited or deleted in the app UI
-      (entries rotate out via bounded pruning after newer runs or are removed upon app uninstall).
-      Single-use preview execution locks (<code>gdpr:preview-used:*</code>, containing no personal
-      data) carry a 25-hour TTL, and per-issue Custom Entity Store concurrency leases
-      (<code>issue-lease</code> key <code>gdpr:issue-lock:*</code>) carry a 90-second TTL plus
-      atomic conditional <code>kvs.transact()</code> verification of <code>attemptId</code> and
-      <code>expiresAt</code>; per Atlassian Forge KVS documentation, asynchronous physical removal
-      of expired TTL keys may take up to 48 hours after expiry. If your organization requires longer
-      retention for job records, copy and store the JSON or CSV job report (or export the Job Log
-      CSV) in your own archive.
+      The Job Log view and CSV show up to 100&nbsp;recent entries. Administrators cannot manually
+      edit or delete individual rows. Reading the log and exporting data never trigger cleanup.
+      When saving a&nbsp;run summary, the app may remove up to 25&nbsp;older per-job keys if time permits.
+      Extra records can remain until a&nbsp;later pass. Where an older installation has a&nbsp;Job Log
+      list at <code>gdpr:audit-ledger:v1</code>, the app also reads it. When time permits,
+      cleanup keeps only legacy entries that belong in the combined 100&nbsp;most recent records,
+      dropping duplicates of retained per-job entries. It deletes the list if none remain.
+    </p>
+    <p id="stored-data">
+      <strong>Export stored data (JSON)</strong> in Tab&nbsp;4 reads the current installation's
+      app records available through the Forge storage APIs. The export includes all available
+      per-job records, the original legacy list with duplicates, preview-use markers, any
+      older issue locks in KVS and <code>issue-lease</code> records in Custom Entity Store.
+      It includes record keys, values and available timestamps. The installation signing key,
+      Jira source records, platform logs and backups are outside this export.
     </p>
     <p>
-      Uninstalling the app from a Jira Cloud site revokes its access immediately. Under Atlassian's
-      hosted Forge Storage data lifecycle, Atlassian retains uninstalled app storage data for up to
-      28 days before permanent deletion (with recovery requests accepted by Atlassian within 21 days
-      of uninstall). Because ITMM has no access to Customer Forge Storage, emailing
-      <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> cannot inspect or delete entries stored
-      in your Jira site.
+      The app normally releases an issue lock after a&nbsp;write. Expired
+      <a href="https://developer.atlassian.com/platform/forge/storage-reference/kvs-api/">KVS markers</a>
+      and <a href="https://developer.atlassian.com/platform/forge/storage-reference/entities-api/">Custom Entity locks</a>
+      may take up to 48&nbsp;hours after expiry to disappear from storage.
+    </p>
+    <p>
+      <strong>Complete any agreed data return before uninstalling.</strong>
+      Pause writes and follow the <a href="./support.html#stored-data">export instructions</a>.
+      Protect local copies and keep them only as long as needed. Exporting does not delete data.
+      Reinstalling creates a&nbsp;new installation with separate storage. Atlassian retains the old
+      installation's hosted data for 28&nbsp;days after uninstall. To request recovery, contact ITMM
+      promptly so the request can reach Atlassian within 21&nbsp;days of the original uninstall.
+      Eligibility depends on the retained data. The app must remain uninstalled while
+      Atlassian processes the recovery request.
+      Atlassian does not merge replacement data into restored records. Uninstalling a&nbsp;replacement
+      does not restart these deadlines. See the
+      <a href="https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/">Forge storage lifecycle</a>.
+      Removing the app does not undo changes to Jira content or delete copies exported by administrators.
     </p>
 
-    <h2>7. Support Emails, Marketplace Contacts &amp; GDPR Art. 13/14 Rights</h2>
+    <h2 id="contacts">7. Support Emails, Marketplace Contacts &amp; GDPR Art.&nbsp;13/14 Rights</h2>
     <p>
       When you contact <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> regarding the app, or
       when Atlassian provides Marketplace customer contact records to ITMM, Michał Maksymowicz Usługi
@@ -234,33 +278,65 @@
     <ul>
       <li>
         <strong>Purposes and legal bases:</strong> handling technical support, license administration,
-        and pre-contract inquiries (GDPR Art. 6(1)(b)), legitimate interest in business communication,
-        security notices, and establishing or defending legal claims (GDPR Art. 6(1)(f)), and legal tax
-        or accounting obligations where applicable (GDPR Art. 6(1)(c)).
+        and pre-contract inquiries (GDPR Art.&nbsp;6(1)(b)), legitimate interest in business communication,
+        security notices, and establishing or defending legal claims (GDPR Art.&nbsp;6(1)(f)), and legal tax
+        or accounting obligations where applicable (GDPR Art.&nbsp;6(1)(c)).
       </li>
       <li>
-        <strong>Voluntary provision &amp; no automated profiling (Art. 13(2)(e)-(f)):</strong> Providing
-        your contact details for support is voluntary, though necessary to receive a reply or support
-        assistance. ITMM does not perform automated decision-making or profiling under GDPR Art. 22.
+        <strong>Voluntary provision &amp; no automated profiling (Art.&nbsp;13(2)(e)-(f)):</strong> Providing
+        your contact details for support is voluntary, though necessary to receive a&nbsp;reply or support
+        assistance. ITMM does not perform automated decision-making or profiling under GDPR Art.&nbsp;22.
       </li>
       <li>
         <strong>Do not include customer PII:</strong> Please do not attach real customer personal data,
         production ticket contents, or secrets to support emails.
       </li>
       <li>
-        <strong>Recipients:</strong> the email hosting provider handling <code>kontakt@itmm.info</code>,
-        Atlassian Pty Ltd (Marketplace Partner Portal), accounting or legal advisors where necessary,
-        and public authorities only where required by law.
+        <strong>ITMM records in Poland.</strong> Outside Google Workspace and the Marketplace
+        Partner Portal, ITMM stores all contact and accounting records and copies for this app,
+        including backups, only in Poland. ITMM may share relevant records with accounting or
+        legal advisers when necessary and with authorities when required by law. Jira data
+        residency settings do not govern these records or the services below.
+      </li>
+      <li id="support-email">
+        <strong>Support email.</strong> ITMM uses Google Workspace (Gmail) for
+        <code>kontakt@itmm.info</code>. ITMM's organization-wide
+        <a href="https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data">data region setting</a>
+        for data at rest is <strong>Europe (European Union)</strong>. The policy covers
+        <a href="https://knowledge.workspace.google.com/admin/compliance/data-covered-by-data-regions">Gmail data at rest</a>,
+        including sender and recipient details, subject lines, message bodies and attachments.
+        Existing messages may take time to move. ITMM has verified the setting and cannot
+        confirm that all existing data has finished moving.
       </li>
       <li>
-        <strong>Transfers outside the EEA:</strong> Where email, Marketplace, or static hosting
-        providers (such as Atlassian or GitHub, Inc. for this documentation site) process data outside
-        the European Economic Area, transfers rely on GDPR mechanisms such as Standard Contractual
-        Clauses (SCC) or the EU-US Data Privacy Framework where applicable.
+        <strong>Email storage countries.</strong> The
+        <a href="https://workspace.google.com/terms/subprocessors/">Google Workspace register</a>
+        lists EU data center operations for core services in Belgium, Denmark, Finland,
+        Ireland and the Netherlands. These are possible locations. The register does not
+        identify the country where Google stores an individual message.
+        The selected region does not restrict where Google processes data in use.
+        Under the <a href="https://workspace.google.com/terms/service-terms/">Workspace terms</a>,
+        Google may store or process data outside the policy's scope wherever Google or its
+        sub-processors have facilities, including outside the European Economic Area.
+      </li>
+      <li>
+        <strong>Marketplace contacts and licensing.</strong> Atlassian Pty Ltd operates the
+        Marketplace Partner Portal. Its <a href="https://www.atlassian.com/legal/privacy-policy">privacy policy</a>
+        describes international processing, including in Australia and the United States.
+        Atlassian's <a href="https://www.atlassian.com/legal/data-transfer-impact-assessment">transfer destinations</a>
+        do not identify the storage country of an individual Marketplace record.
+      </li>
+      <li>
+        <strong>Transfers outside the European Economic Area.</strong> Depending on the destination
+        and recipient, safeguards may include an adequacy decision or standard contractual clauses.
+        See the <a href="https://cloud.google.com/terms/data-processing-addendum">Google data processing terms</a>
+        and the Atlassian information above. Contact
+        <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a> for details about your records
+        and how to obtain a&nbsp;copy of applicable safeguards.
       </li>
       <li>
         <strong>Retention:</strong> Support emails are retained for the time needed to resolve the request
-        and up to 24 months after the last message, or longer if required by statutory limitation or
+        and up to 24&nbsp;months after the last message, or longer if required by statutory limitation or
         accounting retention periods. Marketplace licensing/billing metadata is retained for the
         relationship duration plus statutory Polish tax/accounting retention periods.
       </li>
@@ -268,15 +344,15 @@
         <strong>Your rights:</strong> Subject to statutory exceptions, you have the right to request
         access, rectification, erasure, restriction of processing, data portability (where applicable),
         and to object to processing based on legitimate interest by emailing
-        <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>. You also have the right to lodge a
-        complaint with the <strong>President of the Personal Data Protection Office (UODO)</strong>,
-        ul. Stanisława Moniuszki 1A, 00-014 Warszawa, Poland.
+        <a href="mailto:kontakt@itmm.info">kontakt@itmm.info</a>. You also have the right to lodge a&nbsp;complaint with the <strong>President of the Personal Data Protection Office (UODO)</strong>,
+        ul. Stanisława Moniuszki 1A, 00-014&nbsp;Warszawa, Poland.
       </li>
     </ul>
 
     <h2>8. Changes to This Policy</h2>
     <p>
-      Updates to this Privacy Policy will be published on this page with an updated effective date.
+      ITMM will post updates here with the effective date and promptly notify users and Atlassian
+      of material changes.
     </p>
   </main>
 
